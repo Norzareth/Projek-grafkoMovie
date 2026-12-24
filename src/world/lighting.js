@@ -1,0 +1,253 @@
+import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+
+const D2R = Math.PI / 180;
+
+// ------------------------------------------------------------------
+//  PRESET LIGHTING (tema: terbang rendah di gurun / ngarai saat golden hour)
+//   golden   : matahari rendah hangat, bayangan panjang di dinding ngarai (tema utama)
+//   noon     : siang terang
+//   dusk     : senja kemerahan
+//   tactical : layar peta/HUD (dingin, hampir monokrom)
+// ------------------------------------------------------------------
+const NUM_KEYS = [
+  'sunElev', 'sunAzim', 'sunInt', 'ambInt', 'hemiInt', 'fogNear', 'fogFar', 'exposure',
+  'turbidity', 'rayleigh', 'mie', 'mieG', 'saturation', 'contrast', 'vignette', 'grain',
+  'bloom', 'bloomThreshold', 'aberration', 'jetGlow',
+];
+const COL_KEYS = ['sunColor', 'ambColor', 'hemiSky', 'hemiGround', 'fogColor', 'bg'];
+
+export const PRESETS = {
+  golden: {
+    sky: true, sunElev: 12, sunAzim: 290, sunColor: 0xffd7a0, sunInt: 4.2,
+    ambColor: 0xffe6cc, ambInt: 0.9, hemiSky: 0x9fc2ff, hemiGround: 0xa66a3e, hemiInt: 1.6,
+    fogColor: 0xe3c7a0, bg: 0xe3c7a0, fogNear: 800, fogFar: 6500, exposure: 0.9,
+    turbidity: 9, rayleigh: 2.4, mie: 0.006, mieG: 0.86,
+    saturation: 1.1, contrast: 1.1, tint: [1.04, 1.0, 0.93], vignette: 0.5, grain: 0.035,
+    bloom: 0.35, bloomThreshold: 0.85, aberration: 0.0012, jetGlow: 150,
+  },
+  noon: {
+    sky: true, sunElev: 55, sunAzim: 200, sunColor: 0xfff3dc, sunInt: 4.5,
+    ambColor: 0xdfeaff, ambInt: 1.1, hemiSky: 0xbcd7ff, hemiGround: 0xb98b62, hemiInt: 1.9,
+    fogColor: 0xcfdde8, bg: 0xcfdde8, fogNear: 1000, fogFar: 7500, exposure: 0.95,
+    turbidity: 4, rayleigh: 1.4, mie: 0.004, mieG: 0.8,
+    saturation: 1.0, contrast: 1.05, tint: [1, 1, 1], vignette: 0.35, grain: 0.03,
+    bloom: 0.2, bloomThreshold: 0.9, aberration: 0.001, jetGlow: 60,
+  },
+  dusk: {
+    sky: true, sunElev: 3, sunAzim: 300, sunColor: 0xff9055, sunInt: 3.0,
+    ambColor: 0x9a7fa8, ambInt: 0.8, hemiSky: 0x6a7fbf, hemiGround: 0x6e3b2b, hemiInt: 1.2,
+    fogColor: 0xb98a78, bg: 0xb98a78, fogNear: 500, fogFar: 5500, exposure: 0.9,
+    turbidity: 12, rayleigh: 3.2, mie: 0.01, mieG: 0.9,
+    saturation: 1.15, contrast: 1.15, tint: [1.05, 0.97, 0.95], vignette: 0.6, grain: 0.04,
+    bloom: 0.5, bloomThreshold: 0.8, aberration: 0.0014, jetGlow: 260,
+  },
+  indoor: {
+    sky: false, sunElev: 50, sunAzim: 200, sunColor: 0xfff1dc, sunInt: 1.0,
+    ambColor: 0xffeedd, ambInt: 1.6, hemiSky: 0xdfe6f0, hemiGround: 0x6b5a48, hemiInt: 1.2,
+    fogColor: 0x15171b, bg: 0x15171b, fogNear: 20000, fogFar: 40000, exposure: 0.95,
+    turbidity: 4, rayleigh: 1, mie: 0.004, mieG: 0.8,
+    saturation: 0.95, contrast: 1.08, tint: [1.02, 1.0, 0.96], vignette: 0.55, grain: 0.04,
+    bloom: 0.25, bloomThreshold: 0.9, aberration: 0.001, jetGlow: 0,
+  },
+  tactical: {
+    sky: false, sunElev: 40, sunAzim: 200, sunColor: 0xaecbe6, sunInt: 2.2,
+    ambColor: 0x7f9bb5, ambInt: 1.6, hemiSky: 0x6f8aa5, hemiGround: 0x1b232c, hemiInt: 0.9,
+    fogColor: 0x0a0f14, bg: 0x0a0f14, fogNear: 1500, fogFar: 9000, exposure: 0.9,
+    turbidity: 4, rayleigh: 1, mie: 0.004, mieG: 0.8,
+    saturation: 0.12, contrast: 1.2, tint: [0.85, 1.0, 1.1], vignette: 0.6, grain: 0.05,
+    bloom: 0.15, bloomThreshold: 0.9, aberration: 0.001, jetGlow: 0,
+  },
+};
+
+const BLACK = new THREE.Color(0x000000);
+const GREY = new THREE.Color(0x777777);
+
+export function createLighting(scene, renderer) {
+  // ---------- environment: fog + background ----------
+  const fog = new THREE.Fog(0xe3c7a0, 800, 6500);
+  scene.fog = fog;
+  scene.background = new THREE.Color(0xe3c7a0);
+
+  // ---------- AMBIENT + DIFFUSE + SPECULAR ----------
+  //  AmbientLight / HemisphereLight : komponen ambient (cahaya dasar dari langit & tanah)
+  //  DirectionalLight (matahari)    : komponen diffuse (Lambert) + specular (highlight Phong)
+  const ambient = new THREE.AmbientLight(0xffffff, 0.9);
+  const hemi = new THREE.HemisphereLight(0x9fc2ff, 0xa66a3e, 1.6);
+  const sun = new THREE.DirectionalLight(0xffffff, 4);
+  scene.add(ambient, hemi, sun, sun.target);
+
+  // ---------- SHADOW ----------
+  const SHADOW_R = 700;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -SHADOW_R, right: SHADOW_R, top: SHADOW_R, bottom: -SHADOW_R, near: 10, far: 4800 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 1.5;
+
+  // ---------- ENVIRONMENT: sky procedural ----------
+  const sky = new Sky();
+  sky.scale.setScalar(9000);
+  scene.add(sky);
+  const su = sky.material.uniforms;
+
+  // peta lingkungan (cube) dari langit untuk pantulan pada kaca, badan jet, dan air
+  const envScene = new THREE.Scene();
+  const envSky = new Sky();
+  envSky.scale.setScalar(9000);
+  envScene.add(envSky);
+  const cubeRT = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType });
+  const cubeCam = new THREE.CubeCamera(1, 20000, cubeRT);
+
+  // ---------- state ----------
+  const cur = { tint: [1, 1, 1] };
+  const tgtCol = {};
+  let target = PRESETS.golden;
+  const setTargetCols = (p) => COL_KEYS.forEach((k) => { tgtCol[k] = new THREE.Color(p[k]); });
+  NUM_KEYS.forEach((k) => { cur[k] = PRESETS.golden[k]; });
+  COL_KEYS.forEach((k) => { cur[k] = new THREE.Color(PRESETS.golden[k]); });
+  cur.tint = [...PRESETS.golden.tint];
+  setTargetCols(target);
+
+  const user = { amb: 1, sun: 1, spec: 1, shine: 1, env: true, envScale: 1, exposure: 1, shadows: true };
+  let view = 'full';
+  let envTimer = 0;
+  const dir = new THREE.Vector3();
+  const _f = new THREE.Vector3();
+
+  // ---------- registry material (untuk kontrol specular / view / pantulan) ----------
+  const reg = [];
+  function register(material, { reflect = 0 } = {}) {
+    reg.push({
+      m: material, color: material.color.clone(), spec: material.specular.clone(),
+      shine: material.shininess, reflect,
+    });
+    if (reflect > 0) {
+      material.envMap = cubeRT.texture;
+      material.combine = THREE.MixOperation;
+    }
+    applyMaterials();
+  }
+
+  function applyMaterials() {
+    const specScale = (view === 'full' || view === 'specular') ? user.spec : 0;
+    for (const r of reg) {
+      r.m.color.copy(view === 'specular' ? BLACK : r.color);          // 'specular only' = diffuse dimatikan
+      r.m.specular.copy(r.spec).multiplyScalar(specScale);
+      r.m.shininess = Math.max(1, r.shine * user.shine);
+      r.m.reflectivity = user.env ? r.reflect * user.envScale : 0;
+    }
+  }
+
+  function syncSky() {
+    dir.setFromSphericalCoords(1, Math.PI / 2 - cur.sunElev * D2R, cur.sunAzim * D2R);
+    su.turbidity.value = cur.turbidity;
+    su.rayleigh.value = cur.rayleigh;
+    su.mieCoefficient.value = cur.mie;
+    su.mieDirectionalG.value = cur.mieG;
+    su.sunPosition.value.copy(dir);
+  }
+
+  function rebuildEnv() {
+    try {
+      const eu = envSky.material.uniforms;
+      for (const n of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) eu[n].value = su[n].value;
+      eu.sunPosition.value.copy(su.sunPosition.value);
+      envSky.visible = target.sky;
+      envScene.background = target.sky ? null : cur.bg.clone();
+      cubeCam.update(renderer, envScene);
+    } catch (err) {
+      console.warn('[lighting] env map gagal dibuat:', err);
+    }
+  }
+
+  const api = {
+    ambient, hemi, sun, sky, cur, user, auto: true, presetName: 'golden', glow: null,
+    get view() { return view; },
+    PRESET_NAMES: Object.keys(PRESETS),
+    VIEWS: ['full', 'ambient', 'diffuse', 'specular'],
+
+    register,
+    applyMaterials,
+
+    setView(v) { view = v; applyMaterials(); },
+
+    setPreset(name, instant = false) {
+      if (!PRESETS[name]) return;
+      api.presetName = name;
+      target = PRESETS[name];
+      setTargetCols(target);
+      if (instant) {
+        NUM_KEYS.forEach((k) => { cur[k] = target[k]; });
+        COL_KEYS.forEach((k) => cur[k].copy(tgtCol[k]));
+        cur.tint = [...target.tint];
+        syncSky();
+        rebuildEnv();
+      } else {
+        envTimer = 1.6;
+      }
+    },
+
+    setShadowQuality(size) {
+      sun.shadow.mapSize.set(size, size);
+      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    },
+
+    /** Lampu afterburner (PointLight) di ekor jet. */
+    addJetLights(jet) {
+      const glow = new THREE.PointLight(0xff8a3a, 150, 150, 2);
+      glow.position.set(0, 0, -7.5);
+      jet.add(glow);
+      api.glow = glow;
+    },
+
+    update(dt, focus, camera) {
+      const k = 1 - Math.exp(-dt * 2.5);
+      for (const key of NUM_KEYS) cur[key] += (target[key] - cur[key]) * k;
+      for (const key of COL_KEYS) cur[key].lerp(tgtCol[key], k);
+      for (let i = 0; i < 3; i++) cur.tint[i] += (target.tint[i] - cur.tint[i]) * k;
+
+      const vAmb = (view === 'full' || view === 'ambient') ? 1 : 0;
+      const vSun = (view === 'full' || view === 'diffuse' || view === 'specular') ? 1 : 0;
+
+      ambient.color.copy(cur.ambColor);
+      ambient.intensity = cur.ambInt * user.amb * vAmb;
+      hemi.color.copy(cur.hemiSky);
+      hemi.groundColor.copy(cur.hemiGround);
+      hemi.intensity = cur.hemiInt * user.amb * vAmb;
+      sun.color.copy(cur.sunColor);
+      sun.intensity = cur.sunInt * user.sun * vSun;
+      sun.castShadow = user.shadows;
+
+      // arah matahari + shadow frustum mengikuti titik fokus
+      syncSky();
+      _f.set(Math.round(focus.x / 8) * 8, Math.round(focus.y / 8) * 8, Math.round(focus.z / 8) * 8);
+      sun.position.copy(_f).addScaledVector(dir, 2200);
+      sun.target.position.copy(_f);
+
+      // environment: sky, background, fog
+      const env = user.env;
+      sky.visible = target.sky && env;
+      sky.position.copy(camera.position);
+      scene.background.copy(env ? cur.bg : GREY);
+      fog.color.copy(env ? cur.fogColor : GREY);
+      fog.near = env ? cur.fogNear : 1e6;
+      fog.far = env ? cur.fogFar : 2e6;
+
+      renderer.toneMappingExposure = cur.exposure * user.exposure;
+      if (api.glow) api.glow.intensity = cur.jetGlow;
+
+      if (envTimer > 0) {
+        envTimer -= dt;
+        if (envTimer <= 0) rebuildEnv();
+      }
+    },
+  };
+
+  syncSky();
+  rebuildEnv();
+  return api;
+}
