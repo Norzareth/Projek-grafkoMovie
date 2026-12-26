@@ -23,10 +23,45 @@ const PILOT_POSE = {
   LeftUpLeg: [90, 0, 0], RightUpLeg: [90, 0, 0],
   LeftLeg: [-90, 0, 0], RightLeg: [-90, 0, 0],
 };
+const BRIEFING_MAN_POSE = {
+  LeftArm: [87.01, 14.63, 15.41], LeftForeArm: [-5.78, -0.82, 16.07],
+  RightArm: [85.33, -13.64, -14.78], RightForeArm: [-3.96, 0.56, -16.17],
+};
 // ======================================================
 
 const loader = new GLTFLoader();
+loader.register((parser) => ({
+  name: 'KHR_materials_pbrSpecularGlossiness',
+  getMaterialType(materialIndex) {
+    const material = parser.json.materials[materialIndex];
+    return material?.extensions?.KHR_materials_pbrSpecularGlossiness ? THREE.MeshStandardMaterial : null;
+  },
+  extendMaterialParams(materialIndex, materialParams) {
+    const extension = parser.json.materials[materialIndex]?.extensions?.KHR_materials_pbrSpecularGlossiness;
+    if (!extension) return null;
+    if (extension.diffuseFactor) {
+      materialParams.color.setRGB(...extension.diffuseFactor.slice(0, 3), THREE.SRGBColorSpace);
+      materialParams.opacity = extension.diffuseFactor[3] ?? 1;
+    }
+    materialParams.metalness = 0;
+    materialParams.roughness = 1 - (extension.glossinessFactor ?? 1);
+    if (extension.diffuseTexture) {
+      return parser.assignTexture(materialParams, 'map', extension.diffuseTexture, THREE.SRGBColorSpace);
+    }
+    return null;
+  },
+}));
 const load = (f) => loader.loadAsync(url(f));
+
+function modelHeight(root, scale) {
+  const model = SkeletonUtils.clone(root);
+  model.scale.setScalar(scale);
+  model.updateMatrixWorld(true);
+  model.traverse((o) => {
+    if (o.isSkinnedMesh) o.skeleton.update();
+  });
+  return new THREE.Box3().setFromObject(model, true).getSize(new THREE.Vector3()).y;
+}
 
 export function createAssets(scene, world, transparents) {
   const litMats = [];     // { m, base }  material PBR yang kecerahannya diatur
@@ -112,7 +147,7 @@ export function createAssets(scene, world, transparents) {
 
   // ---------- ruang rapat + orang ----------
   async function loadRoom() {
-    const [roomGltf, man2, soldier, woman] = await Promise.all([load('room.glb'), load('man2.glb'), load('soldier.glb'), load('woman.glb')]);
+    const [roomGltf, man, commander, woman] = await Promise.all([load('room.glb'), load('man.glb'), load('commander.glb'), load('woman.glb')]);
     const room = new THREE.Group();
     room.position.set(ROOM_OFFSET[0], ROOM_OFFSET[1], ROOM_OFFSET[2]);
 
@@ -141,18 +176,30 @@ export function createAssets(scene, world, transparents) {
     applyRoom();
 
     // orang: model berdiri diturunkan agar pinggul sejajar dudukan (kaki tertutup meja)
-    const src = { man2: man2.scene, soldier: soldier.scene, woman: woman.scene };
-    const scales = { man2: 1, soldier: 0.01, woman: 0.01 };         // soldier & woman berskala cm
+    const src = { man: man.scene, commander: commander.scene, woman: woman.scene };
+    const womanScale = 0.01;
+    const womanHeight = modelHeight(woman.scene, womanScale);
+    const scales = {
+      man: 1,
+      commander: womanHeight / modelHeight(commander.scene, 1),
+      woman: womanScale,
+    };
     for (const p of PEOPLE) {
       const person = SkeletonUtils.clone(src[p.model]);
+      if (p.model === 'man') applyPose(person, BRIEFING_MAN_POSE);
       const holder = new THREE.Group();
       person.scale.setScalar(scales[p.model]);
       tune(person);
-      const box = new THREE.Box3().setFromObject(person);
-      person.position.y = -box.min.y;                    // telapak kaki di y=0 dulu
+      person.updateMatrixWorld(true);
+      person.traverse((o) => {
+        if (o.isSkinnedMesh) o.skeleton.update();
+      });
+      const box = new THREE.Box3().setFromObject(person, true);
+      person.position.y = -box.min.y;
       const h = box.max.y - box.min.y;
       holder.add(person);
-      holder.position.set(p.x, SEAT_HEIGHT - 0.53 * h, p.z);
+      const y = p.model === 'man' ? 0 : SEAT_HEIGHT - 0.53 * h;
+      holder.position.set(p.x, y, p.z);
       holder.rotation.y = p.yaw;
       room.add(holder);
     }

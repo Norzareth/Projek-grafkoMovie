@@ -15,12 +15,12 @@ export const roomPos = (x, y, z) => [x + ROOM_OFFSET[0], y + ROOM_OFFSET[1], z +
 // Orang di ruang rapat (koordinat raw ruangan). yaw: 0 = menghadap +Z, PI = -Z, -PI/2 = -X, PI/2 = +X.
 // Model berpose berdiri diturunkan sampai pinggul sejajar dudukan (kaki tertutup meja).
 export const PEOPLE = [
-  { model: 'man2',    x: 18.45, z: -16.55, yaw: 0 },
-  { model: 'soldier', x: 18.45, z: -12.67, yaw: Math.PI },
-  { model: 'woman',   x: 20.7,  z: -14.6,  yaw: -Math.PI / 2 },
-  { model: 'man2',    x: 15.7,  z: -14.6,  yaw: Math.PI / 2 },
+  { model: 'man',       x: 18.45, z: -17.55, yaw: 0 }, //soldier timur
+  { model: 'commander', x: 18.45, z: -11.67, yaw: Math.PI }, //soldier di utara
+  { model: 'woman',   x: 20.7,  z: -14.6,  yaw: -Math.PI / 2 },//soldier selatan
+  { model: 'man',     x: 15.7,  z: -14.6,  yaw: Math.PI / 2 },//soldier barat
 ];
-export const SEAT_HEIGHT = 0.5;
+export const SEAT_HEIGHT = 1;
 
 // Titik target ledakan: dasar ngarai di sepanjang jalur terbang.
 const TZ = 1500;

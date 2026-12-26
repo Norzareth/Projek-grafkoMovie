@@ -58,7 +58,7 @@ export class PostFX {
     this.camera = camera;
     this.transparents = transparents;
     this.enabled = true;
-    this.dofEnabled = true;
+    this.dofEnabled = false;
     this.bloomScale = 1;
     this.fade = 0;
     this.failed = false;
