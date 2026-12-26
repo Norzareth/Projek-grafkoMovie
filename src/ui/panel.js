@@ -15,12 +15,21 @@ export function initPanel({ rig, lighting, postfx, world }) {
     postfx: postfx.enabled,
     preset: 'auto',
     view: lighting.view,
-    canopyOpen: world.canopyOpen,
   };
 
   // ---------------- JET ----------------
   const fj = gui.addFolder('Jet');
-  fj.add(p, 'canopyOpen').name('Kanopi terbuka (V)').listen().onChange((v) => world.setCanopyOpen(v));
+  const c = world.controls;
+  fj.add(c, 'skeleton').name('Tampilkan skeleton');
+  fj.add(c, 'auto').name('Kemudi otomatis');
+  fj.add(c, 'roll', -1, 1, 0.01).name('Aileron (manual)');
+  fj.add(c, 'pitch', -1, 1, 0.01).name('Stabilator (manual)');
+  fj.add(c, 'yaw', -1, 1, 0.01).name('Rudder (manual)');
+  fj.add(c, 'flaps', 0, 1, 0.01).name('Flap');
+  fj.add(c, 'brake', 0, 1, 0.01).name('Air brake');
+  fj.add(c, 'gear', 0, 1, 0.01).name('Landing gear turun');
+  fj.add(c, 'steer', -1, 1, 0.01).name('Belok roda depan');
+  fj.add(c, 'spin', 0, 20, 0.1).name('Putaran roda');
 
   // ---------------- KAMERA ----------------
   const fc = gui.addFolder('Kamera');
@@ -72,7 +81,6 @@ export function initPanel({ rig, lighting, postfx, world }) {
       p.mode = rig.mode;
       p.view = lighting.view;
       p.autoOrbit = rig.orbit.autoRotate;
-      p.canopyOpen = world.canopyOpen;
     },
   };
 }

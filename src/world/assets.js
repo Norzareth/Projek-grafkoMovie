@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { createJetRig } from './jetRig.js';
 import { ROOM_OFFSET, PEOPLE, SEAT_HEIGHT } from '../data/layout.js';
 
 const D2R = Math.PI / 180;
@@ -129,6 +130,7 @@ export function createAssets(scene, world, transparents) {
     // titik tengah model dipindah ke (0,0,0): p = -R * S * c
     model.position.set(S * JET.center[0], -S * JET.center[1], S * JET.center[2]);
     holder.add(model);
+    const rig = createJetRig(model, jetGltf.animations); // harus sebelum tune() (mesh dipecah)
     tune(model);
 
     // pilot duduk di kursi
@@ -142,7 +144,7 @@ export function createAssets(scene, world, transparents) {
 
     jetGroup.add(holder);
     if (placeholder) jetGroup.remove(placeholder);
-    return { holder, pilot };
+    return { holder, pilot, rig };
   }
 
   // ---------- ruang rapat + orang ----------

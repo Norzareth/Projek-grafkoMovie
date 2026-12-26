@@ -25,11 +25,9 @@ export function initUI(app) {
   const modeBtn = document.createElement('button');
   const lightBtn = document.createElement('button');
   const thirdsBtn = document.createElement('button');
-  const canopyBtn = document.createElement('button');
   row2.insertBefore(thirdsBtn, freeBtn);
   row2.insertBefore(lightBtn, thirdsBtn);
   row2.insertBefore(modeBtn, lightBtn);
-  row2.insertBefore(canopyBtn, modeBtn);
 
   const slate = document.createElement('div');
   slate.id = 'slate';
@@ -75,14 +73,6 @@ export function initUI(app) {
   lightBtn.onclick = cycleView;
   thirdsBtn.textContent = 'Thirds (G)';
   thirdsBtn.onclick = toggleThirds;
-  function toggleCanopy() {
-    const open = app.world.toggleCanopy();
-    canopyBtn.textContent = open ? 'Kanopi: Terbuka (V)' : 'Kanopi: Tertutup (V)';
-    canopyBtn.classList.toggle('on', open);
-  }
-  canopyBtn.textContent = 'Kanopi: Terbuka (V)';
-  canopyBtn.classList.add('on');
-  canopyBtn.onclick = toggleCanopy;
   $('rec').onclick = () => app.recordPose();
 
   // overlay referensi
@@ -121,7 +111,6 @@ export function initUI(app) {
     else if (k === 'm' || k === 'M') cycleView();
     else if (k === 'g' || k === 'G') toggleThirds();
     else if (k === 't' || k === 'T') { rig.orbit.autoRotate = !rig.orbit.autoRotate; app.toast(`Orbit auto-rotate: ${rig.orbit.autoRotate ? 'ON' : 'OFF'}`); }
-    else if (k === 'v' || k === 'V') toggleCanopy();
     else if (k === 'p' || k === 'P') app.recordPose();
     else if (k === 'o' || k === 'O') setOverlay(!overlayOn);
     else if (k === '[') app.nudgeFov(-1);

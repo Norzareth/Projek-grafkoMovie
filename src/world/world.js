@@ -206,27 +206,51 @@ export function createWorld(scene, lighting) {
     return { pos: _p.clone(), quat: _obj.quaternion.clone(), yawQuat };
   }
 
+  // ---------- kendali rig jet ----------
+  let jetRig = null;
+  const controls = { auto: true, skeleton: false, roll: 0, pitch: 0, yaw: 0, flaps: 0, brake: 0, steer: 0, spin: 0, gear: 1 };
+  const _dq = new THREE.Quaternion();
+  function updateRig(time, shot) {
+    if (!jetRig) return;
+    let { roll, pitch, yaw } = controls;
+    if (controls.auto) {
+      // kecepatan sudut jet (sumbu lokal) -> defleksi kemudi, tetap aman untuk scrub
+      const h = 0.05;
+      _dq.copy(stateAt(time - h, shot).quat).invert().multiply(stateAt(time + h, shot).quat);
+      const k = (_dq.w < 0 ? -2 : 2) / (2 * h);
+      roll = _dq.z * k * 3;
+      pitch = -_dq.x * k * 4;
+      yaw = _dq.y * k * 3;
+    }
+    jetRig.setGear(controls.gear);
+    jetRig.pose({ ...controls, roll, pitch, yaw, spin: controls.spin * time });
+    jetRig.helper.visible = controls.skeleton;
+  }
+
   function updateJet(time, shot) {
     const st = stateAt(time, shot);
     jet.position.copy(st.pos);
     jet.quaternion.copy(st.quat);
+    updateRig(time, shot);
     jet.updateMatrixWorld(true);
   }
 
-  let canopyOpen = true;
-  let canopyAmount = 1;
+  let canopyOpen = false;
+  let canopyAmount = 0;
   function setCanopyOpen(open) {
-    canopyOpen = Boolean(open);
+    canopyOpen = false;
   }
   function toggleCanopy() {
-    setCanopyOpen(!canopyOpen);
-    return canopyOpen;
+    canopyOpen = false;
+    return false;
   }
   function updateCanopy(dt) {
-    canopyAmount = THREE.MathUtils.damp(canopyAmount, canopyOpen ? 1 : 0, 5, dt);
-    jetParts.canopyPivot.rotation.x = THREE.MathUtils.lerp(0, -1.05, canopyAmount);
-    jetParts.canopyPivot.position.y = THREE.MathUtils.lerp(0.2, 0.35, canopyAmount);
-    jetParts.canopyMat.opacity = THREE.MathUtils.lerp(0.72, 0.4, canopyAmount);
+    canopyOpen = false;
+    canopyAmount = THREE.MathUtils.damp(canopyAmount, 0, 5, dt);
+    jetParts.canopyPivot.rotation.x = 0;
+    jetParts.canopyPivot.position.y = 0.2;
+    jetRig?.setCanopy(0);
+    jetParts.canopyMat.opacity = 0.72;
   }
 
   /** Bingkai acuan kamera untuk shot dengan space 'jet' | 'jetyaw' | 'jetstart'. */
@@ -241,7 +265,13 @@ export function createWorld(scene, lighting) {
   const transparents = [jetParts.canopy, river.mesh, explosion.object];
   const assets = createAssets(scene, { jet }, transparents);
   const ready = Promise.allSettled([
-    assets.loadJet(jet, jetParts.group).catch((e) => { console.error('[assets] jet/pilot gagal dimuat, memakai placeholder:', e); }),
+    assets.loadJet(jet, jetParts.group).then(({ rig }) => {
+      if (!rig) return;
+      jetRig = rig;
+      jetParts.canopyPivot.visible = false;          // kanopi placeholder diganti kanopi asli
+      scene.add(rig.helper);
+      transparents.push(rig.helper);                 // tidak ikut pass depth DOF
+    }).catch((e) => { console.error('[assets] jet/pilot gagal dimuat, memakai placeholder:', e); }),
     assets.loadRoom().catch((e) => { console.error('[assets] ruang rapat gagal dimuat:', e); }),
   ]);
 
@@ -249,6 +279,7 @@ export function createWorld(scene, lighting) {
     jet,
     updateJet,
     updateCanopy,
+    controls,
     setCanopyOpen,
     toggleCanopy,
     get canopyOpen() { return canopyOpen; },
