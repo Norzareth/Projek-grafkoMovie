@@ -88,7 +88,7 @@ function recordPose() {
 
 // ---------- UI ----------
 const ui = initUI({
-  director, camera, toast, rig, lighting,
+  director, camera, toast, rig, lighting, world,
   getTime: () => time,
   setTime: (t) => { time = THREE.MathUtils.clamp(t, 0, director.total - 1e-3); },
   isPlaying: () => playing,
@@ -122,6 +122,7 @@ function frame() {
     }
 
     world.updateJet(time, director.evaluate(time).shot);
+    world.updateCanopy(dt);
     const info = rig.update(dt, time);
 
     if (info.aspect !== currentAspect) { currentAspect = info.aspect; resize(); }

@@ -15,7 +15,12 @@ export function initPanel({ rig, lighting, postfx, world }) {
     postfx: postfx.enabled,
     preset: 'auto',
     view: lighting.view,
+    canopyOpen: world.canopyOpen,
   };
+
+  // ---------------- JET ----------------
+  const fj = gui.addFolder('Jet');
+  fj.add(p, 'canopyOpen').name('Kanopi terbuka (V)').listen().onChange((v) => world.setCanopyOpen(v));
 
   // ---------------- KAMERA ----------------
   const fc = gui.addFolder('Kamera');
@@ -67,6 +72,7 @@ export function initPanel({ rig, lighting, postfx, world }) {
       p.mode = rig.mode;
       p.view = lighting.view;
       p.autoOrbit = rig.orbit.autoRotate;
+      p.canopyOpen = world.canopyOpen;
     },
   };
 }

@@ -17,7 +17,7 @@ Frame referensi ada di zip terpisah (frame-referensi.zip). Jangan dimasukkan ke 
 ## Hotkey
 Space play/pause | , dan . = shot sebelumnya/berikutnya | panah kiri/kanan = 1 frame (Shift = 1 detik)
 C mode kamera (directed/orbit/fly) | F free cam + P rekam pose | M komponen light (full/ambient/diffuse/specular)
-T orbit auto-rotate | G rule of thirds | O overlay referensi (muat frame lewat tombol "Referensi..." / drag & drop)
+T orbit auto-rotate | G rule of thirds | V buka/tutup kanopi jet | O overlay referensi (muat frame lewat tombol "Referensi..." / drag & drop)
 
 ## Kalau tampilan terlalu terang/gelap
 Panel kanan atas > Lighting > Kecerahan aset (jet/pilot/orang) dan Ruang rapat. Exposure ada di Environment.

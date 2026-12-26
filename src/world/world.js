@@ -45,11 +45,15 @@ function buildJet(lighting) {
   nose.position.z = 6.6;
   add(nose);
 
-  const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 8), canopyMat);
+  const canopyPivot = new THREE.Group();
+  canopyPivot.position.set(0, 0.2, -0.8);
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 10), canopyMat);
   canopy.scale.set(0.9, 0.8, 2.2);
-  canopy.position.set(0, 0.85, 2.2);
+  canopy.position.set(0, 0.65, 3.0);
   canopy.renderOrder = 2;
-  add(canopy, { cast: false });
+  canopy.castShadow = false;
+  canopy.receiveShadow = true;
+  canopyPivot.add(canopy);
 
   const wing = new THREE.Mesh(new THREE.BoxGeometry(12, 0.15, 4), bodyMat);
   wing.position.z = -1;
@@ -65,7 +69,7 @@ function buildJet(lighting) {
     fin.rotation.z = -side * 0.25;
     add(fin);
   }
-  return { group: g, canopy, canopyMat };
+  return { group: g, canopyPivot, canopy, canopyMat };
 }
 
 // ---------- terrain Grand Canyon (procedural) ----------
@@ -148,6 +152,7 @@ export function createWorld(scene, lighting) {
   const jetParts = buildJet(lighting);
   const jet = new THREE.Group();
   jet.add(jetParts.group);
+  jet.add(jetParts.canopyPivot);
   scene.add(jet);
   lighting.addJetLights(jet);
 
@@ -208,6 +213,22 @@ export function createWorld(scene, lighting) {
     jet.updateMatrixWorld(true);
   }
 
+  let canopyOpen = true;
+  let canopyAmount = 1;
+  function setCanopyOpen(open) {
+    canopyOpen = Boolean(open);
+  }
+  function toggleCanopy() {
+    setCanopyOpen(!canopyOpen);
+    return canopyOpen;
+  }
+  function updateCanopy(dt) {
+    canopyAmount = THREE.MathUtils.damp(canopyAmount, canopyOpen ? 1 : 0, 5, dt);
+    jetParts.canopyPivot.rotation.x = THREE.MathUtils.lerp(0, -1.05, canopyAmount);
+    jetParts.canopyPivot.position.y = THREE.MathUtils.lerp(0.2, 0.35, canopyAmount);
+    jetParts.canopyMat.opacity = THREE.MathUtils.lerp(0.72, 0.4, canopyAmount);
+  }
+
   /** Bingkai acuan kamera untuk shot dengan space 'jet' | 'jetyaw' | 'jetstart'. */
   function jetFrame(space, shot, time) {
     if (space === 'jet') return { matrix: jet.matrixWorld, quat: jet.quaternion };
@@ -227,6 +248,10 @@ export function createWorld(scene, lighting) {
   return {
     jet,
     updateJet,
+    updateCanopy,
+    setCanopyOpen,
+    toggleCanopy,
+    get canopyOpen() { return canopyOpen; },
     jetFrame,
     terrain,
     path,
