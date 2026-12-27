@@ -1,4 +1,5 @@
 import './style.css';
+import { TARGET } from './data/layout.js';
 import * as THREE from 'three';
 import { shots } from './data/shots.js';
 import { Director } from './core/director.js';
@@ -94,8 +95,11 @@ const ui = initUI({
   isPlaying: () => playing,
   setPlaying: (v) => { if (v && rig.mode === 'free') rig.setMode('directed'); playing = v; },
   toggleFree: () => {
-    if (rig.mode === 'free') rig.setMode('directed');
-    else { rig.setMode('free'); playing = false; toast('FREE CAM: drag=orbit, kanan=pan, wheel=zoom, [ ] = FOV, P = rekam pose'); }
+    if (rig.mode === 'fly') rig.setMode('directed');
+    else {
+      rig.setMode('fly');
+      toast('FLY CAM: click/drag mouse to look (Esc releases mouse), WASD move, R/V up/down, wheel speed, Shift boost, F exit');
+    }
   },
   recordPose,
   nudgeFov: (d) => rig.nudgeFov(d),
@@ -105,7 +109,18 @@ const overlay = initOverlay(stage);
 const NO_OVERLAY = { shot: {} };
 
 toast('Memuat aset (jet, pilot, ruang rapat)...');
-world.ready.then(() => toast('Aset selesai dimuat'));
+world.ready.then(() => {
+  for (const s of director.shots) {
+    if (!/^room-[NSEW]/.test(s.id)) continue;
+    const t = s._tgt.points[0];
+    const dist = (h) => Math.hypot(h.x - t.x, h.z - t.z);
+    const head = [...world.assets.heads].sort((a, b) => dist(a) - dist(b))[0];
+    if (!head) continue;
+    s._tgt.points.forEach((p) => p.copy(head).y -= 0.08);
+    s._pos.points.forEach((p) => { p.y = head.y; });
+  }
+  toast('Aset selesai dimuat');
+});
 
 resize();
 
@@ -139,7 +154,22 @@ function frame() {
     // elemen khusus shot: garis rute (peta), ledakan, overlay HUD
     const directed = rig.mode === 'directed';
     const shot = info.ev.shot;
-    world.route.visible = directed && shot.lighting === 'tactical' && !shot.overlay;
+    world.route.visible = directed && shot.lighting === 'tactical' && !shot.overlay && !shot.diorama;
+    world.diorama.object.visible = directed && !!shot.diorama;
+    if (shot.diorama) world.diorama.update(shot.diorama.from + (shot.diorama.to - shot.diorama.from) * (info.ev.local / shot.duration));
+    // kamera pod target: gambar langsung dari bawah jet ke sasaran
+    const pod = directed && shot.overlay?.type === 'mfd';
+    canvas.style.filter = pod ? 'grayscale(1) contrast(1.25)' : '';
+    if (pod) {
+      const near = THREE.MathUtils.clamp((TARGET[2] - world.jet.position.z) / 1400, 0.3, 1);   // makin dekat makin turun
+      camera.position.set(TARGET[0] + 60 * near, TARGET[1] + 90 + 260 * near, TARGET[2] - 320 * near);
+      camera.lookAt(TARGET[0], TARGET[1], TARGET[2]);
+      camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(75 / camera.position.distanceTo(new THREE.Vector3(...TARGET))));
+      camera.updateProjectionMatrix();
+    }
+    world.grid.visible = world.route.visible;
+    world.setRadar(world.route.visible);
+    world.route.userData.update(time, camera);
     world.explosion.update(directed && shot.fx && shot.fx.type === 'explosion' ? info.ev.local - shot.fx.at : -1);
     overlay.update(directed ? info.ev : NO_OVERLAY);
 

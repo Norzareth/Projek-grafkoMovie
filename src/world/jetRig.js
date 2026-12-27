@@ -203,7 +203,7 @@ export function createJetRig(model, animations = []) {
 
   function setNativeGear(down) {
     if (!gearMixer || !gearClip) return;
-    gearMixer.setTime(gearClip.duration * (1 - THREE.MathUtils.clamp(down, 0, 1)));
+    gearMixer.setTime(Math.min(gearClip.duration * (1 - THREE.MathUtils.clamp(down, 0, 1)), gearClip.duration - 1e-3));
     for (const [name, joint] of Object.entries(joints)) {
       if (gearBases.has(name)) gearBases.set(name, joint.bone.quaternion.clone());
     }

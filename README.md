@@ -16,8 +16,12 @@ Frame referensi ada di zip terpisah (frame-referensi.zip). Jangan dimasukkan ke 
 
 ## Hotkey
 Space play/pause | , dan . = shot sebelumnya/berikutnya | panah kiri/kanan = 1 frame (Shift = 1 detik)
-C mode kamera (directed/orbit/fly) | F free cam + P rekam pose | M komponen light (full/ambient/diffuse/specular)
+C mode kamera (directed/orbit/fly/free) | F toggle fly cam | P rekam pose (mode free) | M komponen light (full/ambient/diffuse/specular)
+Fly cam: klik dan seret mouse untuk melihat (Esc melepas mouse), WASD bergerak, R/V naik/turun, scroll mengubah kecepatan, Shift mempercepat. Timeline/skenario tetap bergerak selama fly cam aktif.
 T orbit auto-rotate | G rule of thirds | V buka/tutup kanopi jet | O overlay referensi (muat frame lewat tombol "Referensi..." / drag & drop)
+
+## Menghapus blob teks panjang
+Jalankan `py .\slim.py .\path\to\file.txt` dari PowerShell di folder project. Skrip membuat file baru dengan awalan `slim_` di folder yang sama; file asli tidak diubah. Skrip mengganti setiap rangkaian 500 atau lebih karakter Base64-like dengan `<BLOB_REMOVED>`, jadi periksa hasilnya sebelum digunakan.
 
 ## Kalau tampilan terlalu terang/gelap
 Panel kanan atas > Lighting > Kecerahan aset (jet/pilot/orang) dan Ruang rapat. Exposure ada di Environment.

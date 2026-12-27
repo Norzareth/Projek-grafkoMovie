@@ -60,7 +60,7 @@ export class CollisionSolver {
 
 // ------------------------------------------------------------------
 //  FLY CAMERA: kamera bebas dengan kontrol yaw, pitch, roll, gerak, dan zoom
-//   Mouse drag : yaw + pitch        Wheel : zoom (FOV)
+//   Mouse : yaw + pitch             Wheel : movement speed
 //   J / L : yaw kiri/kanan          I / K : pitch naik/turun       Q / E : roll
 //   W S A D : maju/mundur/geser     R / V : naik/turun             Shift : cepat
 // ------------------------------------------------------------------
@@ -83,17 +83,28 @@ export class FlyCamera {
       if (!this.enabled) return;
       this.drag = true;
       dom.setPointerCapture(e.pointerId);
+      if (dom.requestPointerLock) {
+        const request = dom.requestPointerLock();
+        if (request && typeof request.catch === 'function') {
+          request.catch((error) => console.warn('Pointer lock unavailable; use mouse drag to look around.', error));
+        }
+      }
     });
     dom.addEventListener('pointerup', () => { this.drag = false; });
+    document.addEventListener('pointerlockchange', () => {
+      if (document.pointerLockElement !== dom) this.drag = false;
+    });
     dom.addEventListener('pointermove', (e) => {
-      if (!this.enabled || !this.drag) return;
+      if (!this.enabled || (!this.drag && document.pointerLockElement !== dom)) return;
       this.yaw -= e.movementX * 0.0035;
       this.pitch = THREE.MathUtils.clamp(this.pitch - e.movementY * 0.0035, -1.5, 1.5);
     });
     dom.addEventListener('wheel', (e) => {
       if (!this.enabled) return;
       e.preventDefault();
-      this.fov = THREE.MathUtils.clamp(this.fov + Math.sign(e.deltaY) * 2.5, 8, 100);
+      if (e.deltaY === 0) return;
+      const factor = e.deltaY < 0 ? 1.2 : 1 / 1.2;
+      this.speed = THREE.MathUtils.clamp(this.speed * factor, 5, 2000);
     }, { passive: false });
   }
 
@@ -124,8 +135,12 @@ export class FlyCamera {
     const step = this.speed * boost * dt;
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
-    cam.position.addScaledVector(fwd, (has('KeyW') - has('KeyS')) * step);
-    cam.position.addScaledVector(right, (has('KeyD') - has('KeyA')) * step);
+    const forwardInput = has('KeyW') - has('KeyS');
+    const strafeInput = has('KeyD') - has('KeyA');
+    const inputLength = Math.hypot(forwardInput, strafeInput);
+    const moveScale = inputLength > 1 ? 1 / inputLength : 1;
+    cam.position.addScaledVector(fwd, forwardInput * step * moveScale);
+    cam.position.addScaledVector(right, strafeInput * step * moveScale);
     cam.position.y += (has('KeyR') - has('KeyV')) * step;
 
     const f = 1 - Math.exp(-10 * dt);
@@ -239,7 +254,7 @@ export class CameraRig {
       this.lastTargetWorld.copy(this.orbit.target);
     } else if (this.mode === 'fly') {
       this.fly.update(dt);
-      this.collided = this.collisionEnabled ? this.solver.resolve(cam.position, null, 'full') : false;
+      this.collided = false;
       cam.getWorldDirection(this._tmp);
       this.lastTargetWorld.copy(cam.position).addScaledVector(this._tmp, 60);
     } else if (this.mode === 'free') {

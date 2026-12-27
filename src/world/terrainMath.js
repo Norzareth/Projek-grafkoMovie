@@ -1,6 +1,6 @@
 // Matematika terrain bergaya Grand Canyon. Murni JS (tanpa three) supaya mudah diuji.
-export const SIZE = 8000;   // sisi terrain (unit)
-export const RIM = 900;     // tinggi tepi ngarai di atas dasar sungai
+export const SIZE = 5600;   // sisi terrain (unit)
+export const RIM = 420;     // tinggi tepi ngarai di atas dasar sungai
 
 // ---------- noise ----------
 function hash(x, y) {
@@ -53,7 +53,7 @@ export function heightAt(x, z) {
   const d = Math.abs(x - riverCenter(z) + warpAt(x, z));
 
   // lebar ngarai berubah sepanjang aliran
-  const W = 900 + (fbm(z * 0.0007 + 20, 5.5, 2) - 0.5) * 900;
+  const W = 750 + (fbm(z * 0.0007 + 20, 5.5, 2) - 0.5) * 900;
   const t = d / W;
 
   // profil: jurang dalam sempit -> platform landai -> tebing atas -> tepi
@@ -77,17 +77,13 @@ export function heightAt(x, z) {
 
   h = terrace(Math.max(h, 0), 70, 0.2);
 
-  return Math.max(h, 0);
+  return Math.max(h, 0) * (1 - smooth(500, 1000, z));
 }
 
 // ---------- warna lapisan batuan ----------
 const BANDS = [
-  [0.06, [0.27, 0.22, 0.20]], // dasar: batuan gelap
-  [0.30, [0.56, 0.24, 0.16]], // merah tua
-  [0.52, [0.72, 0.33, 0.18]], // merah-oranye (Redwall)
-  [0.62, [0.86, 0.74, 0.55]], // krem (Coconino)
-  [0.80, [0.80, 0.66, 0.46]], // coklat muda
-  [1.01, [0.84, 0.78, 0.62]], // pucat di tepi atas
+  [0.06, [0.36, 0.33, 0.24]], [0.30, [0.38, 0.30, 0.22]], [0.55, [0.45, 0.37, 0.28]],
+  [0.80, [0.40, 0.37, 0.33]], [1.01, [0.55, 0.50, 0.43]],
 ];
 const mix = (a, b, m) => [a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m, a[2] + (b[2] - a[2]) * m];
 
@@ -110,6 +106,8 @@ export function colorAt(h, normalY, x, z) {
   }
   // dasar sungai
   if (h < 10) c = mix(c, [0.33, 0.40, 0.33], 0.7);
+  const d = smooth(500, 1000, z);
+  c = mix(c, [0.70, 0.57, 0.37], d);
   const n = 0.93 + hash(Math.floor(x / 9), Math.floor(z / 9)) * 0.14; // variasi halus
   return [c[0] * n, c[1] * n, c[2] * n];
 }

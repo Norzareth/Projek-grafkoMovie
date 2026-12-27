@@ -10,7 +10,7 @@ const url = (f) => `${BASE}models/${f}`;
 
 // ===================== PENGATURAN =====================
 const ASSET_BRIGHTNESS = 0.6;   // pengali warna material PBR (jet, pilot, orang). Bisa diubah lewat panel.
-const ROOM_BRIGHTNESS = 1.6;    // pengali warna tekstur ruangan (cahaya sudah baked)
+const ROOM_BRIGHTNESS = 1.1;    // pengali warna tekstur ruangan (cahaya sudah baked)
 
 // Jet (model asli: hidung -Z, panjang 1902 unit ~ 16.9 m, sumbu tengah x=-318)
 const JET = { scale: 0.00889, center: [-318, 297.5, -4694] };
@@ -65,6 +65,7 @@ function modelHeight(root, scale) {
 }
 
 export function createAssets(scene, world, transparents) {
+  const heads = [];
   const litMats = [];     // { m, base }  material PBR yang kecerahannya diatur
   const roomMats = [];    // { m, base }
   const glassMats = [];   // { m, base }  material transparan pada jet
@@ -187,6 +188,7 @@ export function createAssets(scene, world, transparents) {
       woman: womanScale,
     };
     for (const p of PEOPLE) {
+      // posisi kepala dipakai untuk membidik close-up
       const person = SkeletonUtils.clone(src[p.model]);
       if (p.model === 'man') applyPose(person, BRIEFING_MAN_POSE);
       const holder = new THREE.Group();
@@ -204,13 +206,32 @@ export function createAssets(scene, world, transparents) {
       holder.position.set(p.x, y, p.z);
       holder.rotation.y = p.yaw;
       room.add(holder);
+      scene.updateMatrixWorld(true);
+      room.updateMatrixWorld(true);
+      let head = null;
+      person.traverse((o) => {
+        if (!o.isBone) return;
+        if (!head && /head/i.test(o.name) && !/end|top/i.test(o.name)) head = o;
+        if (p.model !== 'man' && /(left|right)_?arm|upper_?arm/i.test(o.name) && !/fore/i.test(o.name)) {
+          const child = o.children.find((c) => c.isBone);
+          if (!child) return;
+          o.updateWorldMatrix(true, true);
+          const a = o.getWorldPosition(new THREE.Vector3());
+          const dir = child.getWorldPosition(new THREE.Vector3()).sub(a).normalize();
+          const down = new THREE.Vector3(dir.x * 0.25, -1, dir.z * 0.25).normalize();
+          const q = new THREE.Quaternion().setFromUnitVectors(dir, down).multiply(o.getWorldQuaternion(new THREE.Quaternion()));
+          o.quaternion.copy(o.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));
+        }
+      });
+      if (head) heads.push(head.getWorldPosition(new THREE.Vector3()));
+      else heads.push(new THREE.Box3().setFromObject(person, true).getCenter(new THREE.Vector3()).setY(holder.getWorldPosition(new THREE.Vector3()).y + 0.93 * h));
     }
     scene.add(room);
     return room;
   }
 
   return {
-    loadJet, loadRoom,
+    loadJet, loadRoom, heads,
     get brightness() { return brightness; },
     get roomBrightness() { return roomBrightness; },
     setBrightness(v) { brightness = v; applyLit(); },

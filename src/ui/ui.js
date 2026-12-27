@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const R2D = 180 / Math.PI;
-const MODE_ORDER = ['directed', 'orbit', 'fly'];
+const MODE_ORDER = ['directed', 'orbit', 'fly', 'free'];
 
 /** Kontrol timeline, overlay referensi, slate kamera, dan hotkey. */
 export function initUI(app) {
@@ -55,7 +55,7 @@ export function initUI(app) {
 
   function cycleMode() {
     const i = MODE_ORDER.indexOf(rig.mode);
-    rig.setMode(MODE_ORDER[(i + 1) % MODE_ORDER.length]);   // dari 'free' -> 'directed'
+    rig.setMode(MODE_ORDER[(i + 1) % MODE_ORDER.length]);
   }
   function cycleView() {
     const v = lighting.VIEWS;
@@ -135,7 +135,8 @@ export function initUI(app) {
     if (document.activeElement !== shotSel) shotSel.value = String(ev.index);
     timeEl.textContent = `${t.toFixed(2)} / ${d.total.toFixed(2)}`;
     playBtn.textContent = app.isPlaying() ? '❚❚' : '▶';
-    freeBtn.classList.toggle('on', rig.mode === 'free');
+    freeBtn.classList.toggle('on', rig.mode === 'fly');
+    freeBtn.textContent = `Fly cam (F)${rig.mode === 'fly' ? ` · ${rig.fly.speed.toFixed(0)}` : ''}`;
     modeBtn.textContent = `Kamera: ${rig.mode.toUpperCase()} (C)`;
     modeBtn.classList.toggle('on', rig.mode !== 'directed');
     lightBtn.textContent = `Light: ${lighting.view.toUpperCase()} (M)`;

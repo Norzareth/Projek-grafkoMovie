@@ -12,7 +12,7 @@ function formatTime(v) {
 
 const MFD_SVG = `
 <svg viewBox="0 0 400 300" width="62%" height="82%" xmlns="http://www.w3.org/2000/svg">
-  <rect x="2" y="2" width="396" height="296" rx="14" fill="#0b0b0b" stroke="#444" stroke-width="3"/>
+  <rect x="2" y="2" width="396" height="296" rx="14" fill="none" stroke="#222" stroke-width="10"/>
   <g stroke="#bbb" fill="none" stroke-width="2">
     <circle cx="200" cy="150" r="78"/><circle cx="200" cy="150" r="44"/><circle cx="200" cy="150" r="10"/>
     <line x1="200" y1="40" x2="200" y2="110"/><line x1="200" y1="190" x2="200" y2="260"/>

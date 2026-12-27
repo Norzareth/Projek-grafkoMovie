@@ -3,6 +3,7 @@ import { heightAt, floorCenter, colorAt, SIZE } from './terrainMath.js';
 import { createAssets } from './assets.js';
 import { createExplosion } from '../fx/explosion.js';
 import { TARGET } from '../data/layout.js';
+import { createDiorama } from './diorama.js';
 
 // ===================== PENGATURAN =====================
 const SEGMENTS = 360;       // detail mesh terrain
@@ -11,6 +12,27 @@ const JET_SPEED = 140;      // unit/detik
 const PATH_Z_START = -3600;
 const PATH_Z_END = 3600;
 const WATER_Y = 2.2;
+const FLIGHT = [
+  [[0,-2200,230,0,0],[10,-1800,200,-35,20],[23,-1300,170,10,0],[35,-900,200,0,0]],
+  [[35,-1500,340,0,0],[38,-1250,300,10,0],[42,-900,160,-15,0],[47,-500,140,0,0]],
+  [[47,-1600,140,0,0],[49,-1420,130,70,40],[51,-1240,125,-75,-40],[53,-1060,120,85,45],[55,-880,125,-95,-50],[57,-700,120,80,45],[59,-520,125,-70,-35],[61,-340,140,45,30],[64,-100,160,-60,0],[66,100,170,0,0]],
+  [[66,1000,60,0,0],[70,1250,22,4,0],[75,1650,18,-4,0],[77,1800,30,0,0],[79,2000,190,0,0],[82,2150,430,30,0],[83,2180,450,180,0],[86,2250,450,180,0],[87,2260,440,180,0]],
+  [[87,200,200,0,0],[90,370,170,-25,0],[94,600,100,20,0],[98,820,45,0,0],[101,990,38,0,0],[104,1150,40,8,0],[107,1330,55,0,0],[109,1460,85,0,0],[111.4,1600,140,0,0],[114,1760,260,15,0],[117,1950,450,0,0]],
+];
+function flightAt(t) {
+  const seg = FLIGHT.find((s) => t < s[s.length - 1][0]) || FLIGHT[FLIGHT.length - 1];
+  let i = 0;
+  while (i < seg.length - 2 && t > seg[i + 1][0]) i++;
+  const p0 = seg[Math.max(i - 1, 0)], p1 = seg[i], p2 = seg[i + 1], p3 = seg[Math.min(i + 2, seg.length - 1)];
+  const u = THREE.MathUtils.clamp((t - p1[0]) / (p2[0] - p1[0]), 0, 1);
+  const v = [1, 2, 3, 4].map((k) => {
+    const h = p2[0] - p1[0], m1 = (p2[k] - p0[k]) / Math.max(p2[0] - p0[0], 1e-6) * h, m2 = (p3[k] - p1[k]) / Math.max(p3[0] - p1[0], 1e-6) * h, u2 = u * u, u3 = u2 * u;
+    return k === 3 ? p1[k] + (p2[k] - p1[k]) * u2 * (3 - 2 * u)
+      : (2*u3-3*u2+1)*p1[k] + (u3-2*u2+u)*m1 + (-2*u3+3*u2)*p2[k] + (u3-u2)*m2;
+  });
+  const [z, alt, roll, side] = v;
+  return { pos: new THREE.Vector3(floorCenter(z) * (1 - THREE.MathUtils.smoothstep(z, 500, 1000)) + side, alt, z), roll };
+}
 const WATER_HALF_WIDTH = 24;
 // =======================================================
 
@@ -105,7 +127,7 @@ function buildTerrain(lighting) {
 // ---------- sungai: pita transparan di dasar ngarai ----------
 function buildRiver(lighting) {
   const zs = [];
-  for (let z = -SIZE / 2 + 100; z <= SIZE / 2 - 100; z += 80) zs.push(z);
+  for (let z = -SIZE / 2 + 100; z <= 500; z += 80) zs.push(z);
 
   const positions = [];
   const uvs = [];
@@ -144,6 +166,12 @@ function buildRiver(lighting) {
 export function createWorld(scene, lighting) {
   const terrain = buildTerrain(lighting);
   scene.add(terrain);
+  const solid = terrain.material;
+  const radar = new THREE.MeshLambertMaterial({ color: 0xb4baba });
+  const setRadar = (on) => { terrain.material = on ? radar : solid; };
+  const grid = new THREE.Mesh(terrain.geometry, new THREE.MeshBasicMaterial({ color: 0x9fb4b0, wireframe: true, transparent: true, opacity: 0.07 }));
+  grid.visible = false;
+  scene.add(grid);
 
   const river = buildRiver(lighting);
   scene.add(river.mesh);
@@ -165,18 +193,60 @@ export function createWorld(scene, lighting) {
   const path = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
   const pathLength = path.getLength();
 
-  // garis rute (hanya tampil pada shot peta/tactical)
-  const route = new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints(path.getSpacedPoints(400)),
-    new THREE.LineBasicMaterial({ color: 0x35e0ff, depthTest: false, transparent: true, opacity: 0.95 })
-  );
-  route.renderOrder = 5;
+  // lapisan radar (shot peta): ikon jet, jejak, rute putus-putus, kotak
+  const route = new THREE.Group();
   route.visible = false;
-  route.frustumCulled = false;
+  const flat = (color, extra = {}) => ({ color, depthTest: false, transparent: true, fog: false, ...extra });
+  const seq = (mat) => { const l = new THREE.Line(new THREE.BufferGeometry(), mat); l.frustumCulled = false; l.renderOrder = 6; route.add(l); return l; };
+  const trail = seq(new THREE.LineBasicMaterial(flat(0x00d8ff)));
+  const ahead = seq(new THREE.LineDashedMaterial(flat(0xffffff, { dashSize: 18, gapSize: 12 })));
+  const marker = new THREE.Group();
+  const shape = new THREE.Shape([[0, 9], [1.2, 2], [7, -3], [1.5, -2], [3, -7], [0, -5], [-3, -7], [-1.5, -2], [-7, -3], [-1.2, 2]].map((p) => new THREE.Vector2(p[0], p[1])));
+  const icon = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial(flat(0x00e5ff, { side: THREE.DoubleSide })));
+  const box = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-22, -22], [22, -22], [22, 22], [-22, 22]].map((p) => new THREE.Vector3(p[0], p[1], 0))), new THREE.LineBasicMaterial(flat(0xffffff)));
+  icon.renderOrder = box.renderOrder = 7;
+  const fin = new THREE.Mesh(icon.geometry.clone().rotateZ(Math.PI / 2), icon.material);   // supaya terlihat dari samping
+  fin.renderOrder = 7;
+  icon.scale.setScalar(1.8); fin.scale.setScalar(1.8);
+  marker.add(icon, fin, box);
+  route.add(marker);
   scene.add(route);
+  route.userData.update = (time, camera) => {
+    if (!route.visible) return;
+    const seg = FLIGHT.find((f) => time < f[f.length - 1][0]) || FLIGHT[FLIGHT.length - 1];
+    const span = (from, to) => Array.from({ length: 60 }, (_, i) => flightAt(THREE.MathUtils.clamp(from + (to - from) * i / 59, seg[0][0], seg[seg.length - 1][0] - 0.001)).pos);
+    trail.geometry.setFromPoints(span(time - 5, time));
+    ahead.geometry.setFromPoints(span(time, time + 6));
+    ahead.computeLineDistances();
+    const st = stateAt(time);
+    marker.position.copy(st.pos);
+    marker.quaternion.copy(st.yawQuat);
+    const k = camera.position.distanceTo(st.pos) / 320;
+    marker.scale.setScalar(k);
+  };
 
   // efek ledakan di titik target
   const explosion = createExplosion(scene, TARGET);
+  const diorama = createDiorama(scene);
+
+  const target = new THREE.Group();
+  [34, 24, 14, 5].forEach((r, i) => {
+    const m = new THREE.Mesh(new THREE.RingGeometry(r - 3, r, 48), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xd8d0c0 : 0x3a332a, side: THREE.DoubleSide }));
+    m.rotation.x = -Math.PI / 2; target.add(m);
+  });
+  target.position.set(TARGET[0], TARGET[1] + 0.6, TARGET[2]);
+  const missile = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 7, 8).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe8e8e8 }));
+  const bunker = new THREE.Mesh(new THREE.BoxGeometry(9, 7, 9), new THREE.MeshBasicMaterial({ color: 0x9a3b2a }));
+  bunker.position.y = 3.5; target.add(bunker);
+  scene.add(target, missile);
+  const hit = new THREE.Vector3(...TARGET);
+  function updateMissile(time) {
+    const f = (time - 111.4) / 1.75;               // lepas 1:51, kena 1:53.15
+    missile.visible = f >= 0 && f < 1;
+    if (!missile.visible) return;
+    missile.position.lerpVectors(flightAt(111.4).pos, hit, f * f * 0.4 + f * 0.6);
+    missile.lookAt(hit);
+  }
 
   // ---------- gerak jet: fungsi murni dari waktu (aman untuk scrub) ----------
   // Tiap shot memulai jet di posisi jalur berbeda supaya tidak pernah "loop" di tengah shot.
@@ -189,26 +259,23 @@ export function createWorld(scene, lighting) {
   const ONE = new THREE.Vector3(1, 1, 1);
   const Y = new THREE.Vector3(0, 1, 0);
 
-  function stateAt(time, shot) {
-    const start = shot ? shot.start : 0;
-    const dur = shot ? shot.duration : 0;
-    let u0 = shot && shot.jetU != null ? shot.jetU : (start * adv) % 1;
-    if (u0 + dur * adv > 0.985) u0 = 0.02;
-    const u = Math.min(0.995, Math.max(0, u0 + (time - start) * adv));
-    path.getPointAt(u, _p);
-    path.getPointAt(Math.min(u + 0.003, 1), _q);
-    _obj.position.copy(_p);
+  function stateAt(time) {
+    const t = Math.max(0, time);
+    const now = flightAt(t);
+    const next = flightAt(t + 0.08).pos;
+    if (next.distanceToSquared(now.pos) < 0.01 || next.distanceTo(now.pos) > 60) next.copy(now.pos).multiplyScalar(2).sub(flightAt(t - 0.08).pos);
+    _obj.position.copy(now.pos);
     _obj.up.set(0, 1, 0);
-    _obj.lookAt(_q);                                   // +Z menghadap arah terbang
+    _obj.lookAt(next);
     _f.set(0, 0, 1).applyQuaternion(_obj.quaternion);
     const yawQuat = new THREE.Quaternion().setFromAxisAngle(Y, Math.atan2(_f.x, _f.z));
-    _obj.rotateZ(Math.sin(time * 0.7) * 0.35);         // banking pelan
-    return { pos: _p.clone(), quat: _obj.quaternion.clone(), yawQuat };
+    _obj.rotateZ(now.roll * Math.PI / 180);
+    return { pos: now.pos, quat: _obj.quaternion.clone(), yawQuat };
   }
 
   // ---------- kendali rig jet ----------
   let jetRig = null;
-  const controls = { auto: true, skeleton: false, roll: 0, pitch: 0, yaw: 0, flaps: 0, brake: 0, steer: 0, spin: 0, gear: 1 };
+  const controls = { auto: true, skeleton: false, roll: 0, pitch: 0, yaw: 0, flaps: 0, brake: 0, steer: 0, spin: 0, gear: 0 };
   const _dq = new THREE.Quaternion();
   function updateRig(time, shot) {
     if (!jetRig) return;
@@ -232,6 +299,7 @@ export function createWorld(scene, lighting) {
     jet.position.copy(st.pos);
     jet.quaternion.copy(st.quat);
     updateRig(time, shot);
+    updateMissile(time);
     jet.updateMatrixWorld(true);
   }
 
@@ -287,7 +355,10 @@ export function createWorld(scene, lighting) {
     terrain,
     path,
     route,
+    grid,
+    setRadar,
     explosion,
+    diorama,
     groundY: heightAt,
     assets,
     ready,
