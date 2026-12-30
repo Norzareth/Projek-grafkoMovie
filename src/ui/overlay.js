@@ -40,6 +40,8 @@ export function initOverlay(stage) {
       digits.style.color = o.color || '#6dff8a';
     } else if (o.type === 'gwarn') {
       el.innerHTML = `<div class="hud-g"><span>${o.text}</span></div>`;
+    } else if (o.type === 'aim') {
+      el.innerHTML = `<div class="hud-aim"><svg viewBox="-100 -100 200 200" width="60%" height="90%" fill="none" stroke="#6dff8a" stroke-width="1"><circle r="26"/><circle r="2"/><path d="M-60 0H-30M30 0H60M0 -60V-30M0 30V60M-80 -60h20M-80 -60v20M80 -60h-20M80 -60v20M-80 60h20M-80 60v-20M80 60h-20M80 60v-20"/></svg></div>`;
     } else if (o.type === 'mfd') {
       el.innerHTML = `<div class="hud-mfd">${MFD_SVG}</div>`;
     }

@@ -64,8 +64,14 @@ function modelHeight(root, scale) {
   return new THREE.Box3().setFromObject(model, true).getSize(new THREE.Vector3()).y;
 }
 
+import { seatPerson, idle } from './seat.js';
+import { createCockpitControls } from './cockpitControls.js';
+
 export function createAssets(scene, world, transparents) {
   const heads = [];
+  const idlers = [];
+  let pilotIdle = null;
+  let controls = null;
   const litMats = [];     // { m, base }  material PBR yang kecerahannya diatur
   const roomMats = [];    // { m, base }
   const glassMats = [];   // { m, base }  material transparan pada jet
@@ -142,6 +148,23 @@ export function createAssets(scene, world, transparents) {
     bones.Hips.getWorldPosition(hips);
     pilot.position.copy(SEAT).sub(hips);                // pinggul tepat di kursi, menghadap +Z (searah hidung)
     holder.add(pilot);
+    controls = createCockpitControls(holder, pilot, bones);
+    // pilot ikut miring: badan & kepala bereaksi pada bank dan pitch jet
+    const rest = ['Spine', 'Spine1', 'Neck', 'Head'].map((n) => bones[n] && [bones[n], bones[n].quaternion.clone(), n]).filter(Boolean);
+    const e = new THREE.Euler(), q = new THREE.Quaternion();
+    pilotIdle = (time, { roll, pitch, dizzy = 0 }) => {
+      const side = Math.sin(roll * D2R);                      // -1..1, nol saat tegak/terbalik
+      const g = THREE.MathUtils.clamp(pitch / 0.5, -1, 1);    // menanjak = terdorong ke kursi
+      for (const [bone, base, name] of rest) {
+        const head = name === 'Neck' || name === 'Head';
+        e.set(
+          -g * (head ? 0.06 : 0.07) + 0.015 * Math.sin(time * 1.9) + dizzy * (head ? 0.3 : 0.08),   // kepala terkulai
+          head ? side * 0.22 + 0.12 * Math.sin(time * 0.7) : 0,   // menoleh ke arah belokan
+          side * (head ? 0.16 : 0.11),
+        );
+        bone.quaternion.copy(base).multiply(q.setFromEuler(e));
+      }
+    };
 
     jetGroup.add(holder);
     if (placeholder) jetGroup.remove(placeholder);
@@ -202,29 +225,18 @@ export function createAssets(scene, world, transparents) {
       person.position.y = -box.min.y;
       const h = box.max.y - box.min.y;
       holder.add(person);
-      const y = p.model === 'man' ? 0 : SEAT_HEIGHT - 0.53 * h;
-      holder.position.set(p.x, y, p.z);
+      const { h: full, back } = seatPerson(holder, person, p.model !== 'man', idlers, PEOPLE.indexOf(p) + 1);
+      // pinggul di dudukan kursi, telapak kaki di lantai
+      // dudukan ~0.5, sandaran di x = 17.48 (kursi barat) / 19.47 (kursi timur)
+      const west = p.yaw > 0;
+      const x = west ? THREE.MathUtils.clamp(17.49 - back, p.x, 17.82) : THREE.MathUtils.clamp(19.46 + back, 19.13, p.x);
+      holder.position.set(x, 0.51 + 0.065 * full - 0.52 * full, p.z);
+      console.log('[seat]', p.model, full.toFixed(2), back.toFixed(2), x.toFixed(2));
       holder.rotation.y = p.yaw;
       room.add(holder);
-      scene.updateMatrixWorld(true);
       room.updateMatrixWorld(true);
-      let head = null;
-      person.traverse((o) => {
-        if (!o.isBone) return;
-        if (!head && /head/i.test(o.name) && !/end|top/i.test(o.name)) head = o;
-        if (p.model !== 'man' && /(left|right)_?arm|upper_?arm/i.test(o.name) && !/fore/i.test(o.name)) {
-          const child = o.children.find((c) => c.isBone);
-          if (!child) return;
-          o.updateWorldMatrix(true, true);
-          const a = o.getWorldPosition(new THREE.Vector3());
-          const dir = child.getWorldPosition(new THREE.Vector3()).sub(a).normalize();
-          const down = new THREE.Vector3(dir.x * 0.25, -1, dir.z * 0.25).normalize();
-          const q = new THREE.Quaternion().setFromUnitVectors(dir, down).multiply(o.getWorldQuaternion(new THREE.Quaternion()));
-          o.quaternion.copy(o.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));
-        }
-      });
-      if (head) heads.push(head.getWorldPosition(new THREE.Vector3()));
-      else heads.push(new THREE.Box3().setFromObject(person, true).getCenter(new THREE.Vector3()).setY(holder.getWorldPosition(new THREE.Vector3()).y + 0.93 * h));
+      scene.updateMatrixWorld(true);
+      heads.push(holder.localToWorld(new THREE.Vector3(0, 0.93 * full, 0.01 * full)));
     }
     scene.add(room);
     return room;
@@ -232,6 +244,12 @@ export function createAssets(scene, world, transparents) {
 
   return {
     loadJet, loadRoom, heads,
+    get grip() { return controls?.grip; },
+    animate(time, flightAt, inRoom, dizzy = 0) {
+      pilotIdle?.(time, { ...flightAt(time), dizzy });
+      controls?.update(flightAt, time, dizzy);
+      if (inRoom) idlers.forEach((d) => idle(d, time));
+    },
     get brightness() { return brightness; },
     get roomBrightness() { return roomBrightness; },
     setBrightness(v) { brightness = v; applyLit(); },

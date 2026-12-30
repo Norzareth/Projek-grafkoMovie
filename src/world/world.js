@@ -4,6 +4,8 @@ import { createAssets } from './assets.js';
 import { createExplosion } from '../fx/explosion.js';
 import { TARGET } from '../data/layout.js';
 import { createDiorama } from './diorama.js';
+import { createScenery } from './scenery.js';
+import { createDowndraft } from '../fx/downdraft.js';
 
 // ===================== PENGATURAN =====================
 const SEGMENTS = 360;       // detail mesh terrain
@@ -16,8 +18,7 @@ const FLIGHT = [
   [[0,-2200,230,0,0],[10,-1800,200,-35,20],[23,-1300,170,10,0],[35,-900,200,0,0]],
   [[35,-1500,340,0,0],[38,-1250,300,10,0],[42,-900,160,-15,0],[47,-500,140,0,0]],
   [[47,-1600,140,0,0],[49,-1420,130,70,40],[51,-1240,125,-75,-40],[53,-1060,120,85,45],[55,-880,125,-95,-50],[57,-700,120,80,45],[59,-520,125,-70,-35],[61,-340,140,45,30],[64,-100,160,-60,0],[66,100,170,0,0]],
-  [[66,1000,60,0,0],[70,1250,22,4,0],[75,1650,18,-4,0],[77,1800,30,0,0],[79,2000,190,0,0],[82,2150,430,30,0],[83,2180,450,180,0],[86,2250,450,180,0],[87,2260,440,180,0]],
-  [[87,200,200,0,0],[90,370,170,-25,0],[94,600,100,20,0],[98,820,45,0,0],[101,990,38,0,0],[104,1150,40,8,0],[107,1330,55,0,0],[109,1460,85,0,0],[111.4,1600,140,0,0],[114,1760,260,15,0],[117,1950,450,0,0]],
+  [[66,700,220,0,0],[70,900,100,0,0],[75,1100,22,3,0],[77,1180,28,0,0],[79,1250,100,0,0],[83,1340,230,0,0],[87,1460,430,0,0],[91,1620,650,0,0],[94,1750,740,180,0],[97,1870,700,180,0],[99.5,1970,590,360,0],[103.5,2110,430,360,0],[107,2250,265,360,0],[107.8,2285,252,360,0],[108.6,2315,268,360,0],[110,2360,335,360,0],[112,2420,440,360,0],[114,2480,540,360,0],[117,2580,650,360,0]],
 ];
 function flightAt(t) {
   const seg = FLIGHT.find((s) => t < s[s.length - 1][0]) || FLIGHT[FLIGHT.length - 1];
@@ -31,7 +32,7 @@ function flightAt(t) {
       : (2*u3-3*u2+1)*p1[k] + (u3-2*u2+u)*m1 + (-2*u3+3*u2)*p2[k] + (u3-u2)*m2;
   });
   const [z, alt, roll, side] = v;
-  return { pos: new THREE.Vector3(floorCenter(z) * (1 - THREE.MathUtils.smoothstep(z, 500, 1000)) + side, alt, z), roll };
+  return { pos: new THREE.Vector3(THREE.MathUtils.lerp(floorCenter(z), TARGET[0], THREE.MathUtils.smoothstep(z, 1000, 1600)) + side, alt, z), roll };
 }
 const WATER_HALF_WIDTH = 24;
 // =======================================================
@@ -168,7 +169,15 @@ export function createWorld(scene, lighting) {
   scene.add(terrain);
   const solid = terrain.material;
   const radar = new THREE.MeshLambertMaterial({ color: 0xb4baba });
-  const setRadar = (on) => { terrain.material = on ? radar : solid; };
+  const setRadar = (on) => { terrain.material = on ? radar : solid; apron.visible = !on; };
+  const apronGeo = new THREE.PlaneGeometry(16000, 16000, 1, 1).rotateX(-Math.PI / 2);
+  apronGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Array(4).fill([0.70, 0.57, 0.37]).flat(), 3));
+  const uv = apronGeo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 16000 / SIZE, uv.getY(i) * 16000 / SIZE);
+  const apron = new THREE.Mesh(apronGeo, solid);
+  apron.position.y = -1.5;
+  apron.receiveShadow = true;
+  scene.add(apron);
   const grid = new THREE.Mesh(terrain.geometry, new THREE.MeshBasicMaterial({ color: 0x9fb4b0, wireframe: true, transparent: true, opacity: 0.07 }));
   grid.visible = false;
   scene.add(grid);
@@ -228,23 +237,29 @@ export function createWorld(scene, lighting) {
   // efek ledakan di titik target
   const explosion = createExplosion(scene, TARGET);
   const diorama = createDiorama(scene);
+  createScenery(scene);
+  const downdraft = createDowndraft(scene, flightAt, heightAt);
 
   const target = new THREE.Group();
-  [34, 24, 14, 5].forEach((r, i) => {
-    const m = new THREE.Mesh(new THREE.RingGeometry(r - 3, r, 48), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xd8d0c0 : 0x3a332a, side: THREE.DoubleSide }));
+  [80, 62, 44, 26].forEach((r, i) => {
+    const m = new THREE.Mesh(new THREE.RingGeometry(r - 7, r, 64), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xd8d0c0 : 0x3a332a, side: THREE.DoubleSide }));
     m.rotation.x = -Math.PI / 2; target.add(m);
   });
   target.position.set(TARGET[0], TARGET[1] + 0.6, TARGET[2]);
   const missile = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 7, 8).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe8e8e8 }));
-  const bunker = new THREE.Mesh(new THREE.BoxGeometry(9, 7, 9), new THREE.MeshBasicMaterial({ color: 0x9a3b2a }));
-  bunker.position.y = 3.5; target.add(bunker);
+  const bunker = new THREE.Mesh(new THREE.BoxGeometry(18, 14, 18), new THREE.MeshBasicMaterial({ color: 0x9a3b2a }));
+  bunker.position.y = 7; target.add(bunker);
+  bunker.add(new THREE.LineSegments(new THREE.EdgesGeometry(bunker.geometry), new THREE.LineBasicMaterial({ color: 0x111111 })));
+  missile.add(new THREE.Mesh(new THREE.SphereGeometry(1.4, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffa030 })));
+  missile.children[0].position.z = -4;
   scene.add(target, missile);
   const hit = new THREE.Vector3(...TARGET);
   function updateMissile(time) {
-    const f = (time - 111.4) / 1.75;               // lepas 1:51, kena 1:53.15
+    bunker.visible = time < 113.15 || time > 117;
+    const f = (time - 107) / 6.15;               // lepas 1:47, kena 1:53               // lepas 1:51, kena 1:53.15
     missile.visible = f >= 0 && f < 1;
     if (!missile.visible) return;
-    missile.position.lerpVectors(flightAt(111.4).pos, hit, f * f * 0.4 + f * 0.6);
+    missile.position.lerpVectors(flightAt(107).pos.setY(flightAt(107).pos.y - 3), hit, Math.pow(f, 0.65));      // cepat di awal, jadi tidak tersusul jet
     missile.lookAt(hit);
   }
 
@@ -266,11 +281,16 @@ export function createWorld(scene, lighting) {
     if (next.distanceToSquared(now.pos) < 0.01 || next.distanceTo(now.pos) > 60) next.copy(now.pos).multiplyScalar(2).sub(flightAt(t - 0.08).pos);
     _obj.position.copy(now.pos);
     _obj.up.set(0, 1, 0);
+    const aim = THREE.MathUtils.smoothstep(t, 99.8, 101) * (1 - THREE.MathUtils.smoothstep(t, 107.0, 107.7));
+    if (aim > 0) {
+      const toTarget = new THREE.Vector3(...TARGET).sub(now.pos).setLength(next.distanceTo(now.pos)).add(now.pos);
+      next.lerp(toTarget, aim);
+    }
     _obj.lookAt(next);
     _f.set(0, 0, 1).applyQuaternion(_obj.quaternion);
     const yawQuat = new THREE.Quaternion().setFromAxisAngle(Y, Math.atan2(_f.x, _f.z));
     _obj.rotateZ(now.roll * Math.PI / 180);
-    return { pos: now.pos, quat: _obj.quaternion.clone(), yawQuat };
+    return { pos: now.pos, quat: _obj.quaternion.clone(), yawQuat, roll: now.roll, pitch: Math.asin(THREE.MathUtils.clamp(_f.y, -1, 1)) };
   }
 
   // ---------- kendali rig jet ----------
@@ -358,7 +378,9 @@ export function createWorld(scene, lighting) {
     grid,
     setRadar,
     explosion,
+    flight: stateAt,
     diorama,
+    downdraft,
     groundY: heightAt,
     assets,
     ready,

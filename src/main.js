@@ -1,5 +1,6 @@
 import './style.css';
-import { TARGET } from './data/layout.js';
+import { blackoutAt, createBlackout } from './fx/blackout.js';
+import { TARGET, PEOPLE } from './data/layout.js';
 import * as THREE from 'three';
 import { shots } from './data/shots.js';
 import { Director } from './core/director.js';
@@ -109,15 +110,25 @@ const overlay = initOverlay(stage);
 const NO_OVERLAY = { shot: {} };
 
 toast('Memuat aset (jet, pilot, ruang rapat)...');
+let blackout;
 world.ready.then(() => {
+  // close-up: kamera diletakkan di depan wajah orangnya (sedikit menyerong)
   for (const s of director.shots) {
-    if (!/^room-[NSEW]/.test(s.id)) continue;
-    const t = s._tgt.points[0];
-    const dist = (h) => Math.hypot(h.x - t.x, h.z - t.z);
-    const head = [...world.assets.heads].sort((a, b) => dist(a) - dist(b))[0];
+    const i = 'NSEW'.indexOf(/^room-([NSEW])/.exec(s.id)?.[1] ?? '-');
+    const head = world.assets.heads[i];
     if (!head) continue;
+    const yaw = PEOPLE[i].yaw + 0.22;
+    const front = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
     s._tgt.points.forEach((p) => p.copy(head).y -= 0.08);
-    s._pos.points.forEach((p) => { p.y = head.y; });
+    s._pos.points.forEach((p, k) => p.copy(head).addScaledVector(front, 1.55 - 0.1 * k));
+  }
+  // insert tangan: kamera di samping dada pilot, menyorot stick
+  const grip = world.assets.grip;
+  for (const s of director.shots) {
+    if (s.id !== 'hand' || !grip) continue;
+    s._tgt.points.forEach((p) => p.copy(grip));
+    s._pos.points.forEach((p) => p.set(grip.x - 0.72, grip.y + 0.6, grip.z + 0.05));
+    s.dof = null;
   }
   toast('Aset selesai dimuat');
 });
@@ -146,7 +157,7 @@ function frame() {
     if (info.ev.index !== lastShot) {
       lastShot = info.ev.index;
       if (rig.mode === 'directed') {
-        if (lighting.auto) lighting.setPreset(info.ev.shot.lighting || 'golden');
+        if (lighting.auto) lighting.setPreset(info.ev.shot.lighting || 'golden', true);
         postfx.cut();
       }
     }
@@ -170,6 +181,11 @@ function frame() {
     world.grid.visible = world.route.visible;
     world.setRadar(world.route.visible);
     world.route.userData.update(time, camera);
+    const dizzy = directed ? blackoutAt(time) : 0;
+    world.assets.animate(time, world.flight, camera.position.x < -8000, dizzy);
+    blackout ??= createBlackout(document.getElementById('overlay'));
+    blackout(time, dizzy, camera, canvas, pod);
+    world.downdraft(time, shot.lighting === 'tactical' || !!shot.diorama);
     world.explosion.update(directed && shot.fx && shot.fx.type === 'explosion' ? info.ev.local - shot.fx.at : -1);
     overlay.update(directed ? info.ev : NO_OVERLAY);
 
