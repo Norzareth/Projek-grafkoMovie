@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ridged } from './terrainMath.js';
 
 // Pegunungan jauh dan garis-garis jalur di gurun, supaya arah dan kecepatan terasa.
 const rnd = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -6,24 +7,8 @@ const rnd = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.545
 export function createScenery(parent) {
   const scene = new THREE.Group();
   parent.add(scene);
-  const rock = new THREE.MeshLambertMaterial({ color: 0x6f6455, flatShading: true });
-  for (let i = 0; i < 46; i++) {
-    const a = (i / 46) * Math.PI * 1.5 - Math.PI * 0.25;          // setengah lingkar di ujung gurun
-    const r = 2500 + rnd(i, 1) * 500, h = 160 + rnd(i, 2) * 260;
-    const geo = new THREE.ConeGeometry(300 + rnd(i, 3) * 260, h, 14, 7);
-    const p = geo.attributes.position;
-    for (let v = 0; v < p.count; v++) {                  // punggungan kasar, bukan piramida
-      const x = p.getX(v), y = p.getY(v), z = p.getZ(v);
-      const k = Math.sin(x * 0.031 + z * 0.017 + i) * Math.cos(z * 0.043 - y * 0.02);
-      p.setXYZ(v, x * (1 + 0.28 * k), y * (0.82 + 0.3 * Math.sin(x * 0.023 + z * 0.029 + i * 3)), z * (1 + 0.28 * k));
-    }
-    const m = new THREE.Mesh(geo.toNonIndexed(), rock);
-    m.geometry.computeVertexNormals();
-    m.position.set(Math.cos(a) * r, h / 2 - 20, 1700 + Math.sin(a) * r);
-    m.rotation.y = rnd(i, 4) * 6;
-    scene.add(m);
-  }
-  const track = new THREE.MeshBasicMaterial({ color: 0x6e5a3c, transparent: true, opacity: 0.28, depthWrite: false });
+  scene.add(createRange());
+  const track = new THREE.MeshBasicMaterial({ color: 0xc9ab74, transparent: true, opacity: 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 });
   const strip = (x, z, w, len, yaw) => {
     if (Math.hypot(x, z - 2500) < 260) return;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, len).rotateX(-Math.PI / 2), track);
@@ -31,6 +16,29 @@ export function createScenery(parent) {
     m.rotation.y = yaw;
     scene.add(m);
   };
-  for (let i = 0; i < 90; i++) strip((rnd(i, 5) - 0.5) * 900, 1150 + rnd(i, 6) * 1600, 2 + rnd(i, 7) * 5, 30 + rnd(i, 8) * 160, (rnd(i, 9) - 0.5) * 1.2);
+  for (let i = 0; i < 90; i++) strip((rnd(i, 5) - 0.5) * 1500, 1000 + rnd(i, 6) * 2300, 1.5 + rnd(i, 7) * 3, 60 + rnd(i, 8) * 420, (rnd(i, 9) - 0.5) * 1.2);
   return scene;
+}
+
+/** Deretan pegunungan rendah di cakrawala, mengelilingi gurun. */
+function createRange() {
+  const A = 300, R = 26, P = [], C = [], idx = [];
+  for (let i = 0; i <= A; i++) for (let j = 0; j <= R; j++) {
+    const a = (i / A) * Math.PI * 2, f = j / R, r = 3300 + f * 1700;
+    const x = Math.cos(a) * r, z = 2300 + Math.sin(a) * r;
+    const n = ridged(x * 0.0013 + 9, z * 0.0013 + 4, 5), h = Math.sin(Math.min(1, f * 1.25) * Math.PI * 0.62) * (60 + 330 * n * n);
+    P.push(x, j === 0 ? -12 : h, z);
+    const c = 0.75 + 0.5 * ridged(x * 0.006, z * 0.006, 2);
+    C.push(0.2 * c, 0.155 * c, 0.1 * c);
+    if (i < A && j < R) { const k = i * (R + 1) + j, m = k + R + 1; idx.push(k, k + 1, m, m, k + 1, m + 1); }
+  }
+  // bagian yang berada di atas terrain lembah dibuang
+  const inside = (k) => Math.abs(P[k * 3]) < 3000 && P[k * 3 + 2] < 950;
+  for (let i = idx.length - 3; i >= 0; i -= 3) if (inside(idx[i]) || inside(idx[i + 1]) || inside(idx[i + 2])) idx.splice(i, 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
 }

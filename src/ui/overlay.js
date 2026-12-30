@@ -10,22 +10,27 @@ function formatTime(v) {
   return `${neg ? '-' : ''}${String(mm).padStart(2, '0')}:${ss.toFixed(2).padStart(5, '0')}`;
 }
 
-// bezel MFD: tombol di empat sisi, tengahnya tembus ke kamera pod
-const btn = (x, y) => `<rect x="${x}" y="${y}" width="22" height="17" rx="3" fill="#8e9296" stroke="#0c0d0e" stroke-width="2"/><rect x="${x + 6}" y="${y + 7}" width="10" height="3" fill="#1d1f21"/>`;
+// Layar MFD (satu gaya untuk semua adegan bidik): bingkai tebal, tombol di kiri-kanan, tengahnya tembus ke kamera pod
 const range = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+const btn = (x, y) => `<rect x="${x}" y="${y}" width="27" height="20" rx="3" fill="#a9a69c" stroke="#0b0c0c" stroke-width="2.5"/><rect x="${x + 8}" y="${y + 8.5}" width="11" height="3" fill="#34332f"/>`;
 const MFD_SVG = `
-<svg viewBox="-44 -44 488 388" height="112%" overflow="visible" xmlns="http://www.w3.org/2000/svg" font-family="monospace" font-size="13" font-weight="bold">
-  <path fill-rule="evenodd" fill="#1b1d1f" d="M-600 -300H1000V700H-600Z M12 0H388Q400 0 400 12V288Q400 300 388 300H12Q0 300 0 288V12Q0 0 12 0Z"/>
-  <rect x="-42" y="-42" width="484" height="384" rx="16" fill="none" stroke="#34383b" stroke-width="3"/>
-  <rect x="-3" y="-3" width="406" height="306" rx="14" fill="none" stroke="#000" stroke-width="6"/>
-  ${range(5, (i) => btn(-34, 28 + i * 56) + btn(412, 28 + i * 56) + btn(60 + i * 64, -32) + btn(60 + i * 64, 315))}
-  <g stroke="#e8ece8" fill="none" stroke-width="1.8">
-    <path d="M200 60V122M200 178V240M96 150H166M234 150H304"/><path d="M110 92V208M290 92V208"/><rect x="186" y="136" width="28" height="28"/>
-    <circle cx="200" cy="150" r="1.5"/>
+<svg class="mfd" viewBox="-70 0 540 285" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" font-family="Consolas, monospace" font-size="12.5" font-weight="bold">
+  <g transform="rotate(1.6 200 150)">
+  <path fill-rule="evenodd" fill="#17181a" d="M-400 -300H900V700H-400Z M26 -6H352Q364 -6 364 6V282Q364 294 352 294H26Q14 294 14 282V6Q14 -6 26 -6Z"/>
+  <rect x="11" y="-9" width="356" height="306" rx="14" fill="none" stroke="#000" stroke-width="7"/>
+  <rect x="-39" y="-60" width="444" height="420" rx="10" fill="none" stroke="#2f3234" stroke-width="3"/>
+  ${range(6, (k) => btn(-24, 12 + k * 46) + btn(378, 12 + k * 46))}
+  <g font-size="13" fill="#e8c25a"><rect x="-82" y="60" width="38" height="44" fill="#111"/><path d="M-82 60h38v7h-38zM-82 97h38v7h-38z" fill="#b8902c"/><text x="-80" y="80" font-size="10">FIRE</text><text x="-80" y="92" font-size="10">EXTGH</text><text x="-66" y="140" fill="#c9c6bc" font-size="11">A/A</text><text x="-66" y="186" fill="#c9c6bc" font-size="11">A/G</text></g>
+  <circle cx="440" cy="60" r="15" fill="#5b5850"/><circle cx="440" cy="60" r="8" fill="#2b2a27"/><circle cx="440" cy="190" r="15" fill="#5b5850"/><circle cx="440" cy="190" r="8" fill="#2b2a27"/>
+  <g stroke="#f2f4ec" fill="none" stroke-width="2.2">
+    <path d="M190 118V139M190 161V182M150 150H178M202 150H230"/><path d="M98 118V182M282 118V182"/><path d="M172 66H208M172 236H208"/>
+    <rect x="224" y="12" width="40" height="15" stroke-width="1.6"/><rect x="336" y="58" width="15" height="58" stroke-width="1.6"/><path d="M338 20l6-6 6 6-6 6z" stroke-width="1.6"/>
   </g>
-  <g fill="#e8ece8"><text x="14" y="22">OPR</text><text x="92" y="22">NAR</text><text x="150" y="22">WFOV</text><text x="214" y="22">TV</text><text x="258" y="22">RTCL</text>
-  <text x="176" y="44">LTD/R</text><text x="12" y="92">Z</text><text x="12" y="108">O</text><text x="12" y="124">O</text><text x="12" y="140">M</text><text x="350" y="104">TRIG</text>
-  <text x="14" y="272">522</text><text x="14" y="288">M 0.82</text><text x="340" y="288">960</text><text x="370" y="200">UFC</text></g>
+  <g fill="#f2f4ec"><text x="30" y="24">OPR</text><text x="80" y="24">NAR</text><text x="128" y="24">WFOV</text><text x="184" y="24">TV</text><text x="229" y="24">RTCL</text>
+  <text x="172" y="56">LTD/R</text>${['T', 'R', 'I', 'G'].map((c, k) => `<text x="340" y="${72 + k * 13}">${c}</text>`).join('')}${['Z', 'O', 'O', 'M'].map((c, k) => `<text x="24" y="${70 + k * 13}">${c}</text>`).join('')}
+  <text x="24" y="198">G</text><text x="24" y="211">N</text>${['U', 'F', 'C'].map((c, k) => `<text x="340" y="${210 + k * 13}">${c}</text>`).join('')}
+  <text class="mfd-el" x="74" y="152">41°</text><text class="mfd-az" x="176" y="42">1° R</text><text class="mfd-alt" x="34" y="262">522</text><text class="mfd-mach" x="34" y="277">M 0.82</text><text class="mfd-rng" x="292" y="277">960</text></g>
+  </g>
 </svg>`;
 
 // latar HUD hitungan mundur: titik-titik acak + lingkaran putus-putus
@@ -47,27 +52,39 @@ export function initOverlay(stage) {
     if (o.type === 'time') {
       el.innerHTML = `${HUD_BG}<div class="hud-time"><div class="hud-label">TIME ON TARGET</div><div class="hud-row"><i class="hud-hatch"></i><div class="hud-digits"></div></div></div>`;
       digits = el.querySelector('.hud-digits');
-      digits.style.color = o.color || '#6dff8a';
     } else if (o.type === 'gwarn') {
-      el.innerHTML = `<div class="hud-g"><span>${o.text}</span></div>`;
-    } else if (o.type === 'aim') {
-      el.innerHTML = `<div class="hud-aim"><svg viewBox="-100 -100 200 200" width="60%" height="90%" fill="none" stroke="#6dff8a" stroke-width="1"><circle r="26"/><circle r="2"/><path d="M-60 0H-30M30 0H60M0 -60V-30M0 30V60M-80 -60h20M-80 -60v20M80 -60h-20M80 -60v20M-80 60h20M-80 60v-20M80 60h-20M80 60v-20"/></svg></div>`;
+      el.innerHTML = '<div class="hud-g"><span></span></div>';
+      digits = el.querySelector('span');
     } else if (o.type === 'mfd') {
-      el.innerHTML = `<div class="hud-mfd">${MFD_SVG}</div>`;
+      el.innerHTML = `<div class="hud-mfd">${MFD_SVG}</div><div class="mfd-veil"></div>`;
     }
   }
 
   return {
-    update(ev) {
+    /** sight: { dist, height, miss } dari kamera bidik, supaya angka di layar ikut posisi jet. */
+    update(ev, sight) {
       const shot = ev.shot;
       if (!shot.overlay) { if (key !== null) { el.style.display = 'none'; key = null; } return; }
       el.style.display = 'flex';
       if (key !== shot.id) { build(shot); key = shot.id; }
       const o = shot.overlay;
-      if (o.type === 'time' && digits) {
-        const f = ev.local / Math.max(shot.duration, 1e-6);
-        const a = parseTime(o.from), b = parseTime(o.to);
-        digits.textContent = formatTime(a + (b - a) * f);
+      // langkah: [detik lokal, teks, warna, berjalan?]
+      if (o.steps && digits) {
+        const st = o.steps.filter((k) => ev.local >= k[0]).pop() ?? o.steps[0];
+        digits.textContent = st[3] ? formatTime(parseTime(st[1]) + ev.local - st[0]) : st[1];
+        if (st[2]) digits.style.color = st[2];
+      }
+      if (o.type === 'mfd' && sight) {
+        const t = shot.start + ev.local, put = (c, v) => { el.querySelector(c).textContent = v; };
+        put('.mfd-rng', Math.round(sight.dist * 2.5 / 10) * 10);
+        put('.mfd-el', `${Math.round(Math.asin(sight.height / sight.dist) * 180 / Math.PI)}°`);
+        put('.mfd-az', `${Math.round(Math.abs(Math.atan(sight.miss / sight.dist)) * 180 / Math.PI)}° ${sight.miss < 0 ? 'L' : 'R'}`);
+        put('.mfd-mach', `M ${(0.81 + (t % 1) * 0.02).toFixed(2)}`);
+        put('.mfd-alt', Math.round(sight.height * 2));
+        const blur = o.dim ?? 0;                                             // pilot hampir pingsan: buram dan gelap
+        el.firstChild.style.filter = blur ? `blur(${(0.5 * blur).toFixed(2)}cqh)` : '';
+        el.lastChild.style.background = blur ? `radial-gradient(ellipse at center, rgba(0,0,0,${0.32 * (blur - 1)}) ${34 - 14 * (blur - 1)}%, rgba(0,0,0,${0.86 + 0.1 * (blur - 1)}) ${88 - 26 * (blur - 1)}%)` : 'none';
+        el.firstChild.style.transform = blur ? `scale(${1 + 0.12 * blur})` : '';
       }
     },
   };

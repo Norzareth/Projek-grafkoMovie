@@ -4,7 +4,7 @@ import * as THREE from 'three';
 const sm = THREE.MathUtils.smoothstep;
 export function blackoutAt(t) {
   if (t >= 107.5 && t < 113) return 0.35 * sm(t, 107.5, 110) + 0.35 * sm(t, 110, 112.8);
-  if (t >= 114 && t < 116) return 0.65 * (1 - sm(t, 114, 116));     // 1:53 (ledakan) tetap jelas
+  if (t >= 114.32 && t < 116) return 0.5 * (1 - sm(t, 114.32, 116));     // 1:53 (ledakan) tetap jelas
   return 0;
 }
 

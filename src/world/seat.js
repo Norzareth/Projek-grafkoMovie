@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // Ruang lokal holder: kaki di y = 0, menghadap +Z.
 const sm = THREE.MathUtils.smoothstep;
 
-export function seatPerson(holder, person, dropArms, idlers, phase) {
+export function seatPerson(holder, person, dropArms, idlers, phase, bend = 1.15) {
   holder.updateMatrixWorld(true);
   const meshes = [];
   person.traverse((o) => { if (o.isMesh) meshes.push(o); });
@@ -34,7 +34,7 @@ export function seatPerson(holder, person, dropArms, idlers, phase) {
           p.x = s * shX + dx * Math.cos(a) - dy * Math.sin(a);
           p.y = shY + dx * Math.sin(a) + dy * Math.cos(a);
         }
-        const elbow = 0.62 * h, f = 1.15 * arm * sm(-p.y, -elbow - w, -elbow + w);   // lengan bawah ke pangkuan
+        const elbow = 0.62 * h, f = bend * arm * sm(-p.y, -elbow - w, -elbow + w);   // lengan bawah ke pangkuan
         const dy = p.y - elbow, dz = p.z;
         p.y = elbow + dy * Math.cos(f) + dz * Math.sin(f);
         p.z = dz * Math.cos(f) - dy * Math.sin(f);
@@ -49,7 +49,7 @@ export function seatPerson(holder, person, dropArms, idlers, phase) {
       p.y = THREE.MathUtils.lerp(thighY, shinY, k);
       p.z = THREE.MathUtils.lerp(thighZ, shinZ, k);
     }
-    for (const p of pts) if (p.y > hipY - 0.04 * h && p.y < 0.76 * h && Math.abs(p.x) < 0.13 * h) back = Math.min(back, p.z);
+    for (const p of pts) if (p.y > hipY - 0.04 * h && p.y < 0.8 * h && Math.abs(p.x) < 0.16 * h) back = Math.min(back, p.z);
     const g = new THREE.BufferGeometry();
     for (const n of ['uv', 'color']) if (o.geometry.attributes[n]) g.setAttribute(n, o.geometry.attributes[n]);
     g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap((p) => [p.x, p.y, p.z]), 3));

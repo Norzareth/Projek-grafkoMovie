@@ -46,8 +46,8 @@ export function createCockpitControls(holder, pilot, bones) {
     const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); bone.add(m); };
     add(new THREE.CylinderGeometry(0.045 * L, 0.065 * L, 0.08 * L, 16), grey, 0, 0, 0);          // pangkal
     add(new THREE.CylinderGeometry(0.022 * L, 0.028 * L, length, 8), grey, 0, length / 2, 0); // batang
-    add(new THREE.CapsuleGeometry(0.045 * L, 0.12 * L, 4, 10), black, 0, length, 0);          // gagang
-    add(new THREE.SphereGeometry(0.011 * L, 12, 12), red, 0, length + 0.11 * L, -0.02 * L);     // tombol
+    add(new THREE.CapsuleGeometry(0.036 * L, 0.2 * L, 4, 12), black, 0, length, 0);          // gagang
+    add(new THREE.SphereGeometry(0.011 * L, 12, 12), red, 0, length + 0.14 * L, 0);     // tombol
     holder.add(bone);
     return bone;
   };
@@ -62,6 +62,19 @@ export function createCockpitControls(holder, pilot, bones) {
   const restQ = arms.flat().map((b) => b.quaternion.clone());
   const fingers = Object.entries(bones).filter(([n]) => /(Left|Right)Hand(Index|Middle|Ring|Pinky)[123]/.test(n));
   fingers.forEach(([, b]) => b.rotateX(0.9));                    // jari menggenggam
+
+  // Bentuk genggaman tiap tangan dalam ruang tulang tangan: jari ke +Y, menekuk pada sumbu X,
+  // gagang harus lewat di tengah lengkungan jari, sejajar sumbu X.
+  holder.updateWorldMatrix(true, true);
+  const grips = ['Right', 'Left'].map((s, i) => {
+    const hand = arms[i][2], at = (n) => bones[s + 'Hand' + n] && hand.worldToLocal(wp(bones[s + 'Hand' + n]));
+    const joints = ['Index1', 'Index2', 'Index3', 'Index4'].map(at).filter(Boolean), thumb = at('Thumb1') ?? V().set(1, 0, 0);
+    const up = V().set(Math.sign(thumb.x) || 1, 0, 0), fwd = V().set(0, 1, 0);
+    const center = joints.reduce((a, b) => a.add(b), V()).divideScalar(joints.length || 1);
+    center.x = 0;
+    const basis = new THREE.Matrix4().makeBasis(V().crossVectors(up, fwd), up, fwd);
+    return { center, inv: new THREE.Quaternion().setFromRotationMatrix(basis).invert() };
+  });
 
   const wrap = (d) => ((d + 540) % 360) - 180;
   return {
@@ -80,10 +93,16 @@ export function createCockpitControls(holder, pilot, bones) {
       const q = holder.getWorldQuaternion(new THREE.Quaternion());
       [[stick, len, -1], [power, len * 0.7, 1]].forEach(([lv, h, s], i) => {
         const knob = lv.localToWorld(V().set(0, h, 0));
-        const goal = lv.localToWorld(V().set(s * 0.1 * L, h + 0.015 * L - 0.14 * L * dizzy, -0.07 * L - 0.06 * L * dizzy));    // pergelangan di samping gagang
-        reach(arms[i], goal, V().set(s, -0.8, -0.3).applyQuaternion(q));
-        const hand = arms[i][2], tip = hand.children.find((c) => c.isBone && !/Thumb/.test(c.name));
-        if (tip) aim(hand, wp(tip).sub(wp(hand)), knob.clone().sub(wp(hand)));           // telapak menghadap gagang
+        const hand = arms[i][2], { center, inv } = grips[i];
+        const up = V().set(0, 1, 0).applyQuaternion(lv.getWorldQuaternion(new THREE.Quaternion()));
+        const fwd = V().set(-s * 0.6, 0, 0.8).applyQuaternion(q);                         // jari ke depan, serong ke dalam
+        fwd.addScaledVector(up, -fwd.dot(up)).normalize();
+        const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(up, fwd), up, fwd)).multiply(inv);
+        // pergelangan ditaruh supaya gagang tepat di lengkungan jari; saat hampir pingsan tangan melorot
+        const goal = knob.addScaledVector(up, -0.06 * L * dizzy).sub(center.clone().multiply(hand.getWorldScale(V())).applyQuaternion(turn));
+        reach(arms[i], goal, V().set(s * 0.45, -1, -0.3).applyQuaternion(q));
+        hand.quaternion.copy(hand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(turn));
+        hand.updateWorldMatrix(false, true);
       });
     },
   };

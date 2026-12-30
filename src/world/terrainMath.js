@@ -1,6 +1,5 @@
-// Matematika terrain bergaya Grand Canyon. Murni JS (tanpa three) supaya mudah diuji.
-export const SIZE = 5600;   // sisi terrain (unit)
-export const RIM = 420;     // tinggi tepi ngarai di atas dasar sungai
+// Matematika terrain: lembah V yang berkelok, keluar ke gurun datar. Murni JS (tanpa three) supaya mudah diuji.
+export const RIM = 430;     // tinggi rata-rata punggungan di atas dasar lembah
 
 // ---------- noise ----------
 function hash(x, y) {
@@ -27,91 +26,51 @@ function smooth(a, b, x) {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
 }
-// teras: dataran datar + tebing curam (ciri lapisan batuan Grand Canyon)
-function terrace(h, step, w) {
-  const k = h / step, f = Math.floor(k), r = k - f;
-  return (f + smooth(0.5 - w, 0.5 + w, r)) * step;
+// noise punggungan: garis tajam seperti punggung bukit yang tererosi (0..1)
+export function ridged(x, y, oct = 4) {
+  let amp = 0.55, f = 1, sum = 0, norm = 0;
+  for (let i = 0; i < oct; i++) {
+    const n = 1 - Math.abs(2 * vnoise(x * f, y * f) - 1);
+    sum += n * n * amp; norm += amp; amp *= 0.5; f *= 2.07;
+  }
+  return sum / norm;
 }
 
-// ---------- sungai & ngarai ----------
-/** Posisi x garis tengah sungai pada koordinat z (sungai mengalir sepanjang sumbu z). */
-export function riverCenter(z) {
-  return 650 * Math.sin(z * 0.0009 + 0.6) + 260 * Math.sin(z * 0.0024 + 1.3) + 90 * Math.sin(z * 0.0061 + 0.7);
-}
-
-const warpAt = (x, z) => (fbm(x * 0.0016 + 3, z * 0.0016 + 7, 4) - 0.5) * 700 * 0.6;
-
-/** Posisi x dasar ngarai sebenarnya (sudah memperhitungkan warp). Dipakai untuk jalur terbang. */
+/** Posisi x dasar lembah pada koordinat z. Dipakai untuk jalur terbang, sungai, dan semak. */
 export function floorCenter(z) {
-  let x = riverCenter(z);
-  for (let i = 0; i < 8; i++) x = riverCenter(z) - warpAt(x, z);
-  return x;
+  return 210 * Math.sin(z * 0.0011 + 0.6) + 85 * Math.sin(z * 0.0029 + 1.3);
 }
+/** Posisi x sungai: berkelok kecil di dasar lembah. */
+export const riverX = (z) => floorCenter(z) + 16 * Math.sin(z * 0.013) + 8 * Math.sin(z * 0.031 + 1);
 
 export function heightAt(x, z) {
-  // dinding tidak lurus: geser jarak ke sungai dengan noise
-  const d = Math.abs(x - riverCenter(z) + warpAt(x, z));
-
-  // lebar ngarai berubah sepanjang aliran
-  const W = 750 + (fbm(z * 0.0007 + 20, 5.5, 2) - 0.5) * 900;
-  const t = d / W;
-
-  // profil: jurang dalam sempit -> platform landai -> tebing atas -> tepi
-  const p = 0.30 * smooth(0.0, 0.12, t) + 0.12 * smooth(0.12, 0.5, t) + 0.58 * smooth(0.5, 0.78, t);
-  let h = RIM * p;
-
-  // detail kasar di dinding (hilang di dasar dan di tepi)
-  const wall = p * (1 - p) * 4;
-  h += (fbm(x * 0.006, z * 0.006, 4) - 0.5) * 160 * wall;
-
-  // dataran di luar tepi: sedikit bergelombang
-  if (t > 0.78) h += (fbm(x * 0.0015 + 11, z * 0.0015 + 4, 3) - 0.5) * 45 * smooth(0.78, 1.2, t);
-
-  // ngarai samping: parit mengikuti garis noise (|2n-1| ~ 0), makin dalam makin dekat ngarai utama
-  const u = Math.abs(2 * fbm(x * 0.0022 + 50, z * 0.0022 + 90, 4) - 1) / 0.22;
-  if (u < 1) {
-    const base = 0.12 + 0.88 * smooth(0.75, 3.2, t);                 // 0.12 dekat ngarai -> 1 (hilang) jauh
-    const trench = RIM * (base + (1 - base) * smooth(0, 1, u));
-    h = Math.min(h, trench);
-  }
-
-  h = terrace(Math.max(h, 0), 70, 0.2);
-
-  return Math.max(h, 0) * (1 - smooth(500, 1000, z));
+  if (z >= 900) return 0;                                        // gurun datar
+  const d = x - floorCenter(z), s = d < 0 ? 3.7 : 11.3, ad = Math.abs(d);
+  const warp = (fbm(x * 0.004 + 3, z * 0.004 + 7, 3) - 0.5) * 150 * smooth(40, 220, ad);
+  const a = Math.max(0, ad + warp - 26);                         // jarak dari dasar lembah
+  // profil V: lereng curam yang membulat di punggungan
+  const top = RIM * (0.75 + 0.6 * fbm(z * 0.0017 + s, s, 2)) + 420 * (fbm(x * 0.0017 + 5, z * 0.0017, 3) - 0.38) * smooth(260, 900, ad);
+  const base = top * Math.tanh((a / 400) * 1.35);
+  // lereng dibelah punggungan kecil yang menurun ke dasar lembah
+  const spur = ridged(z * 0.0052 + s, a * 0.0017 + s, 4);
+  let h = base * (0.6 + 0.62 * spur);
+  h += (ridged(x * 0.021, z * 0.021, 3) - 0.4) * 24 * smooth(20, 130, a);
+  h *= smooth(6, 60, Math.abs(x - riverX(z)) - 6);               // alur sungai
+  return Math.max(h, 0) * (1 - smooth(380, 900, z));
 }
 
-// ---------- warna lapisan batuan ----------
-const BANDS = [
-  [0.06, [0.36, 0.33, 0.24]], [0.30, [0.38, 0.30, 0.22]], [0.55, [0.45, 0.37, 0.28]],
-  [0.80, [0.40, 0.37, 0.33]], [1.01, [0.55, 0.50, 0.43]],
-];
+// ---------- warna ----------
 const mix = (a, b, m) => [a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m, a[2] + (b[2] - a[2]) * m];
+export const SAND = [0.47, 0.34, 0.175];
 
-/** Warna RGB (0..1). normalY = komponen Y normal permukaan (1 = datar). */
+/** Warna RGB linear (0..1). normalY = komponen Y normal permukaan (1 = datar). */
 export function colorAt(h, normalY, x, z) {
-  let f = h / RIM + Math.sin(h * 0.22) * 0.012 + (hash(Math.floor(h / 6), 3) - 0.5) * 0.015;
-  let i = 0;
-  while (i < BANDS.length - 1 && f >= BANDS[i][0]) i++;
-  let c = BANDS[i][1];
-  if (i < BANDS.length - 1) c = mix(c, BANDS[i + 1][1], smooth(BANDS[i][0] - 0.015, BANDS[i][0], f));
-
-  // permukaan datar: tertutup debu pasir (teras, platform)
-  const flat = smooth(0.78, 0.96, normalY);
-  c = mix(c, [0.78, 0.64, 0.42], flat * 0.55);
-
-  // lembah: rumput kering kehijauan di bagian landai (seperti lembah pada referensi)
-  const grass = smooth(0.4, 0.62, fbm(x * 0.007 + 31, z * 0.007 + 17, 3)) * smooth(0.55, 0.85, normalY);
-  c = mix(c, [0.37, 0.41, 0.20], grass * 0.75 * (1 - smooth(300, 900, z)));
-
-  // dataran atas: semak/pinus kehijauan tak beraturan
-  if (h > RIM * 0.93) {
-    const g = smooth(0.45, 0.65, fbm(x * 0.004 + 9, z * 0.004 + 2, 3));
-    c = mix(c, [0.43, 0.46, 0.28], g * flat * 0.8);
-  }
-  // dasar sungai
-  if (h < 10) c = mix(c, [0.33, 0.40, 0.33], 0.7);
-  const d = smooth(500, 1000, z);
-  c = mix(c, [0.70, 0.57, 0.37], d);
-  const n = 0.93 + hash(Math.floor(x / 9), Math.floor(z / 9)) * 0.14; // variasi halus
+  const patch = fbm(x * 0.009 + 31, z * 0.009 + 17, 4), fine = fbm(x * 0.05, z * 0.05, 2);
+  let c = mix([0.115, 0.082, 0.048], [0.27, 0.195, 0.105], smooth(0.3, 0.72, fine * 0.5 + patch * 0.5));   // batu cokelat
+  c = mix(c, [0.33, 0.25, 0.135], smooth(0.8, 0.97, normalY) * 0.7);                                       // tanah di bagian landai
+  const grass = smooth(0.4, 0.6, patch) * smooth(0.5, 0.8, normalY) * (1 - smooth(300, 520, h));
+  c = mix(c, [0.155, 0.165, 0.05], grass * 0.8);                                                          // rumput dan semak
+  c = mix(c, SAND, smooth(350, 850, z) * (1 - 0.75 * smooth(6, 70, h)));
+  const n = 0.92 + hash(Math.floor(x / 9), Math.floor(z / 9)) * 0.16;
   return [c[0] * n, c[1] * n, c[2] * n];
 }

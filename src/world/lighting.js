@@ -19,28 +19,31 @@ const COL_KEYS = ['sunColor', 'ambColor', 'hemiSky', 'hemiGround', 'fogColor', '
 
 export const PRESETS = {
   golden: {
-    sky: true, sunElev: 24, sunAzim: 312, sunColor: 0xffd9a4, sunInt: 3.4,
+    skyTint: [1.3, 1.16, 0.8],
+    sky: true, sunElev: 24, sunAzim: 312, sunColor: 0xffe2b4, sunInt: 3.4,
     ambColor: 0xffe6cc, ambInt: 0.7, hemiSky: 0xb9cde8, hemiGround: 0xa67a4e, hemiInt: 1.3,
-    fogColor: 0xa8946e, bg: 0xa8946e, fogNear: 500, fogFar: 6000, exposure: 0.47,
+    fogColor: 0xb8a77c, bg: 0xb8a77c, fogNear: 700, fogFar: 6000, exposure: 0.44,
     turbidity: 3, rayleigh: 2.4, mie: 0.0015, mieG: 0.86,
-    saturation: 0.9, contrast: 1.1, tint: [1.04, 1.0, 0.93], vignette: 0.5, grain: 0.035,
-    bloom: 0.08, bloomThreshold: 0.97, aberration: 0.0012, jetGlow: 40,
+    saturation: 0.95, contrast: 1.1, tint: [1.07, 1.0, 0.84], vignette: 0.5, grain: 0.035,
+    bloom: 0.03, bloomThreshold: 0.97, aberration: 0.0012, jetGlow: 40,
   },
   noon: {
+    skyTint: [1.15, 1.15, 1.12],
     sky: true, sunElev: 55, sunAzim: 200, sunColor: 0xfff3dc, sunInt: 3.38,
     ambColor: 0xdfeaff, ambInt: 0.83, hemiSky: 0xbcd7ff, hemiGround: 0xb98b62, hemiInt: 1.42,
     fogColor: 0xaab4bb, bg: 0xaab4bb, fogNear: 1000, fogFar: 7500, exposure: 0.46,
     turbidity: 3, rayleigh: 1.4, mie: 0.0015, mieG: 0.8,
     saturation: 1.0, contrast: 1.05, tint: [1, 1, 1], vignette: 0.35, grain: 0.03,
-    bloom: 0.08, bloomThreshold: 0.97, aberration: 0.001, jetGlow: 40,
+    bloom: 0.03, bloomThreshold: 0.97, aberration: 0.001, jetGlow: 40,
   },
   dusk: {
-    sky: true, sunElev: 13, sunAzim: 318, sunColor: 0xffa25c, sunInt: 4.4,
-    ambColor: 0xb090a0, ambInt: 0.95, hemiSky: 0x9a93bd, hemiGround: 0x8a5038, hemiInt: 1.5,
-    fogColor: 0xb07f62, bg: 0xb07f62, fogNear: 250, fogFar: 3600, exposure: 0.62,
+    skyTint: [1.2, 1.14, 0.92],
+    sky: true, sunElev: 26, sunAzim: 318, sunColor: 0xffdcae, sunInt: 3.7,
+    ambColor: 0xd9d0c0, ambInt: 0.95, hemiSky: 0xb4bdc8, hemiGround: 0x80683f, hemiInt: 1.5,
+    fogColor: 0xaeb09a, bg: 0xaeb09a, fogNear: 500, fogFar: 5000, exposure: 0.5,
     turbidity: 3, rayleigh: 3.2, mie: 0.0015, mieG: 0.9,
-    saturation: 0.9, contrast: 1.15, tint: [1.05, 0.97, 0.95], vignette: 0.6, grain: 0.04,
-    bloom: 0.08, bloomThreshold: 0.97, aberration: 0.0014, jetGlow: 40,
+    saturation: 0.92, contrast: 1.15, tint: [1.03, 1.01, 0.88], vignette: 0.6, grain: 0.04,
+    bloom: 0.03, bloomThreshold: 0.97, aberration: 0.0014, jetGlow: 40,
   },
   indoor: {
     sky: false, sunElev: 50, sunAzim: 200, sunColor: 0xfff1dc, sunInt: 1.0,
@@ -54,6 +57,14 @@ export const PRESETS = {
     sky: false, sunElev: 40, sunAzim: 200, sunColor: 0xd5e2e6, sunInt: 3.2,
     ambColor: 0x8fa0a6, ambInt: 0.22, hemiSky: 0x8fa0a6, hemiGround: 0x111516, hemiInt: 0.2,
     fogColor: 0x0b1215, bg: 0x0b1215, fogNear: 1500, fogFar: 9000, exposure: 1.05,
+    turbidity: 4, rayleigh: 1, mie: 0.004, mieG: 0.8,
+    saturation: 0.9, contrast: 1.2, tint: [1, 1, 1], vignette: 0.6, grain: 0.015,
+    bloom: 0.15, bloomThreshold: 0.9, aberration: 0.001, jetGlow: 0,
+  },
+  radar: {
+    sky: false, sunElev: 40, sunAzim: 200, sunColor: 0xd5e2e6, sunInt: 3.2,
+    ambColor: 0x8fa0a6, ambInt: 0.3, hemiSky: 0x8fa0a6, hemiGround: 0x111516, hemiInt: 0.35,
+    fogColor: 0x10191c, bg: 0x0b1215, fogNear: 300, fogFar: 2600, exposure: 1.05,
     turbidity: 4, rayleigh: 1, mie: 0.004, mieG: 0.8,
     saturation: 0.9, contrast: 1.2, tint: [1, 1, 1], vignette: 0.6, grain: 0.015,
     bloom: 0.15, bloomThreshold: 0.9, aberration: 0.001, jetGlow: 0,
@@ -92,6 +103,13 @@ export function createLighting(scene, renderer) {
   const sky = new Sky();
   sky.scale.setScalar(9000);
   scene.add(sky);
+  // corak langit per preset: krem kekuningan seperti video, tidak putih menyilaukan
+  const skyTint = { value: new THREE.Vector3(1, 1, 1) };
+  sky.material.onBeforeCompile = (s) => {
+    s.uniforms.skyTint = skyTint;
+    s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 skyTint;\nvoid main() {')
+      .replace(/gl_FragColor = vec4\( texColor, 1\.0 \);/, 'vec3 sk = min( texColor, vec3( 6.0 ) ); float lum = dot( sk, vec3( 0.3, 0.59, 0.11 ) );\ngl_FragColor = vec4( mix( sk, vec3( lum ), 0.45 ) * skyTint / ( 1.0 + 0.55 * lum ), 1.0 );');
+  };
   const su = sky.material.uniforms;
 
   // peta lingkungan (cube) dari langit untuk pantulan pada kaca, badan jet, dan air
@@ -146,8 +164,10 @@ export function createLighting(scene, renderer) {
     }
   }
 
+  let sunElevOverride = null, sunAzimOverride = null;
   function syncSky() {
-    dir.setFromSphericalCoords(1, Math.PI / 2 - cur.sunElev * D2R, cur.sunAzim * D2R);
+    dir.setFromSphericalCoords(1, Math.PI / 2 - (sunElevOverride ?? cur.sunElev) * D2R, (sunAzimOverride ?? cur.sunAzim) * D2R);
+    skyTint.value.set(...(target.skyTint ?? [1, 1, 1]));
     su.turbidity.value = cur.turbidity;
     su.rayleigh.value = cur.rayleigh;
     su.mieCoefficient.value = cur.mie;
@@ -210,6 +230,9 @@ export function createLighting(scene, renderer) {
       jet.add(glow);
       api.glow = glow;
     },
+
+    /** Tinggi dan arah matahari khusus untuk satu shot (null = ikut preset), supaya bayangan jet jatuh di dalam bingkai. */
+    setSunAngle(elev, azim) { sunElevOverride = elev ?? null; sunAzimOverride = azim ?? null; },
 
     /** Jangkauan shadow map: sempit untuk shot dekat (bayangan tajam), lebar untuk wide shot. */
     setShadowRange(r) {

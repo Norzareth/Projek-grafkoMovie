@@ -68,6 +68,11 @@ export function initUI(app) {
 
   playBtn.onclick = () => app.setPlaying(!app.isPlaying());
   scrub.oninput = () => app.setTime((scrub.value / 1000) * app.director.total);
+  // garis timeline hanya berhenti mengikuti video selama sedang ditahan; begitu dilepas, ia jalan lagi
+  let dragging = false;
+  const release = () => { if (dragging) { dragging = false; scrub.blur(); } };
+  scrub.addEventListener('pointerdown', () => { dragging = true; });
+  ['pointerup', 'pointercancel', 'blur'].forEach((n) => window.addEventListener(n, release));
   freeBtn.onclick = () => app.toggleFree();
   modeBtn.onclick = cycleMode;
   lightBtn.onclick = cycleView;
@@ -132,7 +137,7 @@ export function initUI(app) {
     const ev = d.evaluate(t);
     const cam = app.camera;
 
-    if (document.activeElement !== scrub) scrub.value = (t / d.total) * 1000;
+    if (!dragging) scrub.value = (t / d.total) * 1000;
     if (document.activeElement !== shotSel) shotSel.value = String(ev.index);
     timeEl.textContent = `${t.toFixed(2)} / ${d.total.toFixed(2)}`;
     playBtn.textContent = app.isPlaying() ? '❚❚' : '▶';

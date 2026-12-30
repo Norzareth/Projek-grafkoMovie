@@ -15,7 +15,7 @@ export function createCanopyDust(jet) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const points = new THREE.Points(geo, new THREE.PointsMaterial({
-    map: new THREE.CanvasTexture(c), color: new THREE.Color(2.6, 2.3, 1.8), size: 0.17, fog: false, transparent: true, opacity: 0.75, depthWrite: false,
+    map: new THREE.CanvasTexture(c), color: new THREE.Color(1.6, 1.42, 1.12), size: 0.17, fog: false, transparent: true, opacity: 0.5, depthWrite: false,
   }));
   points.frustumCulled = false; points.visible = false;
   jet.add(points);

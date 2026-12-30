@@ -293,6 +293,13 @@ export class CameraRig {
       tgt.applyMatrix4(frame.matrix);
     }
 
+    // track [mulai, penuh, geser]: kamera menoleh dari titik awal lalu mengikuti jet
+    if (shot.track) {
+      const [from, to, off = [0, 0, 0]] = shot.track;
+      const w = to > from ? THREE.MathUtils.smoothstep(ev.local, from, to) : 1;
+      tgt.lerp(this._tmp.copy(jet.position).add(new THREE.Vector3(...off)), w);
+    }
+
     // collision (sebelum orientasi diterapkan)
     const anchor = ev.type === 'euler' ? jet.position : tgt;
     this.collided = this.collisionEnabled ? this.solver.resolve(pos, anchor, shot.collision || 'full') : false;
@@ -325,7 +332,7 @@ export class CameraRig {
     }
 
     // kamera di dalam kokpit butuh bidang potong yang sangat dekat
-    const near = shot.mount || ev.type === 'euler' ? 0.06 : 0.5;
+    const near = shot.near ?? (shot.mount || ev.type === 'euler' ? 0.06 : 0.5);
     if (Math.abs(cam.fov - ev.fov) > 1e-4 || cam.near !== near) {
       cam.fov = ev.fov;
       cam.near = near;

@@ -8,27 +8,40 @@ Folder model: public/models/ (file .glb)
 Frame referensi ada di zip terpisah (frame-referensi.zip). Jangan dimasukkan ke pengumpulan.
 
 ## Isi
-- Timeline 0:00 - 1:57 (70 shot) di src/data/shots.js, urut sesuai laporan; shot berulang memakai template yang sama.
+- Timeline 0:00 - 1:57 (82 shot) di src/data/shots.js; batas tiap shot diukur dari potongan asli video referensi.
+- Terrain lembah V, gurun, dan pegunungan dibuat prosedural (src/world/terrainMath.js, scenery.js); radar 3D di src/world/diorama.js.
 - Aset: jet_fighter (jet), military_man (1) (pilot duduk, dipose lewat tulang), meeting_room (ruang briefing),
   military_man (2) + soldier + woman (peserta briefing; yang berpose T sudah diturunkan lengannya).
-- HUD 2D (TIME ON TARGET, peringatan 8.5 G, layar MFD), garis rute pada peta, ledakan debu di 1:53.
-- Preset lighting 'indoor' untuk ruang rapat; golden, noon (0:35), dusk (0:49 - 1:04), dan tactical untuk peta.
+- HUD 2D (TIME ON TARGET, peringatan 8.0 - 9.0 G, layar bidik MFD satu gaya), radar 3D dengan rute, bom bawaan model jet lepas di 1:36, ledakan di 1:53.
+- Preset lighting 'indoor' untuk ruang rapat; golden, noon (0:35), dusk (0:49 - 1:04), tactical untuk layar HUD, dan radar untuk semua peta 3D.
 - Rig: jet (kanopi, kemudi, roda), pilot (lengan IK, kepala), dan peserta briefing (panggul, dada, kepala).
   Lihat semuanya lewat panel > Jet > Tampilkan skeleton.
 
 ## Bukti rubrik di timeline
 | Rubrik | Waktu |
 |---|---|
-| Zoom in/out | 0:06 - 0:10 (in), 0:33 - 0:35 (out), 0:35 - 0:42 (in), 0:52 - 0:56 (in lalu out), 1:53 (out); manual: Ctrl + scroll di fly cam |
-| Pitch, yaw, roll | 0:52 - 0:56 dan 1:23 - 1:25 (roll 360°), 1:17 (pitch naik), 1:25 (pitch -90°) |
-| Orbit 360° | 1:01 - 1:04, atau mode orbit (C) |
-| Collision | 0:06 - 0:10, 1:01 - 1:04, 1:07 - 1:12 |
-| Ambient, diffuse, specular | tombol M; tuas di 0:31 - 0:33 |
-| Shadow | 0:06 - 0:10, 1:01 - 1:04, 1:25 |
-| Transparency | kanopi 0:10 - 0:12, debu 1:07 - 1:12, 1:30, 1:53 |
-| Lighting tema | tactical 0:03, noon 0:35, dusk 0:49 - 1:04, golden selebihnya |
+| Zoom in/out | 0:35 - 0:42 (in), 1:01 - 1:04 (in), 0:33 - 0:35 (out), 1:19 (out); manual: Ctrl + scroll di fly cam |
+| Pitch, yaw, roll | 0:52 - 0:56 (miring kanan 85° lalu kiri 76°), 1:22 - 1:25 (berguling sampai terbalik), 1:25 (pitch -90°) |
+| Orbit rotate | 0:58 - 1:01 (satu putaran 360°), dan mode orbit (C, lalu T untuk putar otomatis) |
+| Collision | 0:43 (bounding box jet masuk gerbang radar, gerbang menyala hijau dan timer mulai), 0:06 - 0:08, 0:22 - 0:25, 0:58 - 1:04, 1:09 - 1:12, dan mode orbit (C) |
+| Ambient, diffuse, specular | tombol M; tuas di 0:31 - 0:33; gunung radar (Phong) 0:42, 1:12, 1:20 |
+| Shadow | 1:09 - 1:11 (bayangan jet di pasir), 0:22 - 0:25 dan 0:58 - 1:01 (bayangan lembah) |
+| Transparency | kanopi 0:10 - 0:12, uap air 0:06 dan 1:01, debu 1:09 - 1:20, 1:30, 1:53 |
+| Lighting tema | radar 0:03, 0:42, 1:05, 1:12, 1:20, 1:26, 1:40; noon 0:35, dusk 0:49 - 1:04, golden selebihnya |
 | Environment | sky, fog, pantulan langit; awan 0:35 - 0:42 |
-| Sinematografi | letterbox 2.39 ke 1.89 di 0:34, shake, DOF, bloom, grading, grain, motion blur |
+| Sinematografi | letterbox 2.39 ke 1.89 di 0:33, shake, DOF, bloom, grading, grain, motion blur |
+
+## Kaitan dengan materi kelas
+| Materi | Dipakai di |
+|---|---|
+| Camera transformation (eye, look-at, up; FOV; pivot; tilt; orbit) | keyframe `pos`, `target`, `roll`, `fov` di src/data/shots.js; dihitung di src/core/cameraRig.js |
+| Eye, look-at, sumbu UVN, dan proyeksi perspektif | layar bidik 1:32, 1:34, 1:49, 1:52 (src/main.js): eye = posisi jet, look-at = target, FOV tetap; target membesar saat jet mendekat, mengecil saat menjauh |
+| Zoom lewat FOV: d = O / tan(FOV/2) | shot 0:33, 0:35, 1:01, 1:19 |
+| Shading: ambient + diffuse (L.N) + specular (R.V) | MeshPhongMaterial + AmbientLight + DirectionalLight (src/world/lighting.js, diorama.js); tombol M memisahkan tiap komponen |
+| Collision Box3: computeBoundingBox, applyMatrix4, intersectsBox, containsBox | gerbang radar 0:43 (src/world/diorama.js): menyentuh = jet hijau, seluruhnya di dalam = gerbang hijau |
+| Hemisphere, directional, point light dan shadow map | src/world/lighting.js |
+| Hierarki objek, GLTFLoader, AnimationMixer | src/world/assets.js, jetRig.js |
+| BufferGeometry dan Line | rute, garis batas, dan ikon jet radar |
 
 ## Hotkey
 Space play/pause | , dan . = shot sebelumnya/berikutnya | panah kiri/kanan = 1 frame (Shift = 1 detik)

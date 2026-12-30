@@ -9,7 +9,7 @@ const Y = new THREE.Vector3(0, 1, 0);
 export const CANOPY_CLOSED = -20 * D2R;   // model aslinya dalam posisi kanopi TERBUKA
 
 /** Pecah mesh menjadi "pulau" segitiga yang saling tersambung (vertex seposisi dianggap satu). */
-function islands(mesh) {
+export function islands(mesh) {
   const g = mesh.geometry;
   const pos = g.attributes.position;
   const idx = g.index ? Array.from(g.index.array) : [...Array(pos.count).keys()];
@@ -41,7 +41,7 @@ function islands(mesh) {
   return [...map.values()];
 }
 
-function subMesh(src, indices, name) {
+export function subMesh(src, indices, name) {
   const g = src.geometry.clone();
   g.setIndex(indices);
   const out = g.toNonIndexed();

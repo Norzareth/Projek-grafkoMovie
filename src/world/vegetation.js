@@ -43,10 +43,10 @@ export function createVegetation(parent, heightAt, floorCenter) {
     const m = new THREE.InstancedMesh(geo, mat, PER);
     for (let i = 0; i < PER; i++, n++) {
       const z = z0 + rnd(n, 1) * 400;
-      const x = floorCenter(z) + (rnd(n, 2) - 0.5) * 2 * (60 + rnd(n, 3) * 420);
+      const x = floorCenter(z) + (rnd(n, 2) - 0.5) * 2 * (30 + rnd(n, 3) * 330);
       const y = heightAt(x, z);
       const slope = Math.abs(heightAt(x + 5, z) - y) + Math.abs(heightAt(x, z + 5) - y);
-      const s = slope > 9 || y < 6 ? 0 : 0.8 + rnd(n, 4) ** 3 * 4.2;
+      const s = slope > 17 || y < 6 ? 0 : 0.8 + rnd(n, 4) ** 3 * 4.2;
       dummy.position.set(x, y + s * 0.3, z);
       dummy.rotation.y = rnd(n, 5) * 6;
       dummy.scale.set(s, s * (0.7 + rnd(n, 6) * 0.6), s);

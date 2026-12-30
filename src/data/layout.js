@@ -16,10 +16,10 @@ export const roomPos = (x, y, z) => [x + ROOM_OFFSET[0], y + ROOM_OFFSET[1], z +
 // Model berpose berdiri diturunkan sampai pinggul sejajar dudukan (kaki tertutup meja).
 // duduk di kursi yang ada di dua sisi panjang meja (urutan: close-up N, S, E, W)
 export const PEOPLE = [
-  { model: 'man',       x: 17.55, z: -15.65, yaw: Math.PI / 2 },
-  { model: 'commander', x: 19.4,  z: -15.65, yaw: -Math.PI / 2 },
-  { model: 'woman',     x: 17.55, z: -13.7,  yaw: Math.PI / 2 },
-  { model: 'man',       x: 19.4,  z: -13.7,  yaw: -Math.PI / 2 },
+  { model: 'man',       x: 17.55, z: -15.54, yaw: Math.PI / 2 },
+  { model: 'commander', x: 19.4,  z: -15.54, yaw: -Math.PI / 2 },
+  { model: 'woman',     x: 17.55, z: -13.65, yaw: Math.PI / 2 },
+  { model: 'man',       x: 19.4,  z: -13.65, yaw: -Math.PI / 2 },
 ];
 export const SEAT_HEIGHT = 1;
 

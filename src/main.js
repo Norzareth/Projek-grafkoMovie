@@ -121,13 +121,15 @@ world.ready.then(() => {
     const front = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
     s._tgt.points.forEach((p) => p.copy(head).y -= 0.08);
     s._pos.points.forEach((p, k) => p.copy(head).addScaledVector(front, 1.55 - 0.1 * k));
+    if (s.side) s._tgt.points.forEach((p) => p.addScaledVector(new THREE.Vector3(front.z, 0, -front.x), s.side));   // orang di sepertiga layar
   }
   // insert tangan: kamera di samping dada pilot, menyorot stick
   const grip = world.assets.grip;
   for (const s of director.shots) {
-    if (!s.id.startsWith('hand@') || !grip) continue;
+    if (!/^hand(-near)?@/.test(s.id) || !grip) continue;
+    const near = s.id.startsWith('hand-near');
     s._tgt.points.forEach((p) => p.copy(grip));
-    s._pos.points.forEach((p) => p.set(grip.x - 0.5, grip.y + 0.3, grip.z + 0.3));
+    s._pos.points.forEach((p) => near ? p.set(grip.x + 0.3, grip.y + 0.16, grip.z + 0.24) : p.set(grip.x - 0.42, grip.y + 0.3, grip.z + 0.1));
     s.dof.focus = s._pos.points[0].distanceTo(grip);
   }
   warmUp();
@@ -148,7 +150,7 @@ function warmUp() {
   camera.position.copy(world.jet.position).add(new THREE.Vector3(12, 4, 20));
   camera.lookAt(world.jet.position);
   lighting.update(0, world.jet.position, camera);
-  for (const radar of [true, false]) { world.setRadar(radar); postfx.render(0); }
+  postfx.render(0);
   saved.forEach(([o, v, c]) => { o.visible = v; o.frustumCulled = c; });
   lastShot = -1;                                  // preset cahaya shot aktif dipasang ulang
 }
@@ -173,6 +175,7 @@ if (import.meta.env.DEV) window.__film = { postfx, lighting, world, renderer, sc
 
 // ---------- loop ----------
 const clock = new THREE.Clock();
+const _target = new THREE.Vector3(), _right = new THREE.Vector3();
 function frame() {
   requestAnimationFrame(frame);
   try {
@@ -202,35 +205,43 @@ function frame() {
     // elemen khusus shot: garis rute (peta), ledakan, overlay HUD
     const directed = rig.mode === 'directed';
     const shot = info.ev.shot;
-    world.route.visible = directed && shot.lighting === 'tactical' && !shot.overlay && !shot.diorama;
     world.diorama.object.visible = directed && !!shot.diorama;
-    if (shot.diorama) world.diorama.update(shot.diorama.from + (shot.diorama.to - shot.diorama.from) * (info.ev.local / shot.duration));
-    // kamera pod target: gambar langsung dari bawah jet ke sasaran
+    if (shot.diorama) world.diorama.update(shot.diorama.scene, shot.diorama.from + (shot.diorama.to - shot.diorama.from) * (info.ev.local / shot.duration), camera);
+    // Layar bidik = kamera di jet (eye) yang melihat ke target (look-at). FOV tetap selama satu lintasan, jadi target
+    // membesar saat jet mendekat dan mengecil saat menjauh, murni karena proyeksi perspektif.
     const pod = directed && shot.overlay?.type === 'mfd';
     canvas.style.filter = pod ? 'grayscale(1) brightness(0.62) contrast(1.3)' : '';
+    let sight = null;
     if (pod) {
-      const near = THREE.MathUtils.clamp((TARGET[2] - world.jet.position.z) / 1400, 0.3, 1);   // makin dekat makin turun
-      camera.position.set(TARGET[0] + 60 * near, TARGET[1] + 90 + 260 * near, TARGET[2] - 320 * near);
-      camera.lookAt(TARGET[0], TARGET[1], TARGET[2]);
-      camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(75 / camera.position.distanceTo(new THREE.Vector3(...TARGET))));
+      const eye = world.flight(time).pos, away = time > 100;                 // away: jet sudah menanjak pergi (lensa dizoom)
+      const dist = eye.distanceTo(_target.set(...TARGET));
+      const miss = away ? 0.1 * Math.max(0, dist - 1000) : -0.26 * Math.max(0, dist - 270);   // makin jauh, target makin lepas dari tengah crosshair
+      camera.position.copy(eye);
+      camera.up.set(0, 1, 0);
+      _right.subVectors(_target, eye).cross(camera.up).normalize();          // sumbu U kamera: tegak lurus arah pandang N dan up V
+      _target.addScaledVector(_right, -miss);
+      camera.lookAt(_target);
+      camera.fov = away ? 14.4 : 52;
       camera.updateProjectionMatrix();
+      sight = { dist, height: eye.y - TARGET[1], miss };
     }
-    world.grid.visible = world.route.visible;
-    world.setRadar(world.route.visible);
-    world.route.userData.update(time, camera);
     const dizzy = directed ? blackoutAt(time) : 0;
     const indoor = camera.position.x < -8000;
     world.canopyDust.update(time, directed && !!shot.dust);
     world.clouds.update(time, !indoor && !shot.diorama);
     world.setLocation(indoor, directed && !!shot.diorama);
+    if (pod) world.jet.visible = false;             // kamera berada di dalam jet
     world.assets.animate(time, world.flight, indoor, dizzy);
+    world.assets.setGlassVisible(!directed || !shot.id.startsWith('hand'));
     blackout ??= createBlackout(document.getElementById('overlay'));
     blackout(time, shot.overlay?.type === 'time' ? 0 : dizzy, camera, canvas, pod);
     world.downdraft(time, indoor || shot.lighting === 'tactical' || !!shot.diorama, camera);
+    world.vapor.update(time, !indoor && !shot.diorama && !shot.overlay);
     world.explosion.update(directed && shot.fx && shot.fx.type === 'explosion' ? info.ev.local - shot.fx.at : -1);
-    overlay.update(directed ? info.ev : NO_OVERLAY);
+    overlay.update(directed ? info.ev : NO_OVERLAY, sight);
 
-    lighting.setShadowRange(rig.jetDistance < 60 ? 160 : 700);
+    lighting.setShadowRange((directed && shot.shadowRange) || (rig.jetDistance < 60 ? 160 : 700));
+    lighting.setSunAngle(directed ? shot.sunElev : null, directed ? shot.sunAzim : null);
     lighting.sun.shadow.autoUpdate = !indoor && !shot.diorama;
     lighting.update(dt, rig.focusPoint, camera);
 

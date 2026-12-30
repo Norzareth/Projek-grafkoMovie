@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { createJetRig } from './jetRig.js';
+import { createJetRig, islands, subMesh } from './jetRig.js';
 import { ROOM_OFFSET, PEOPLE, SEAT_HEIGHT } from '../data/layout.js';
 
 const D2R = Math.PI / 180;
@@ -15,13 +15,15 @@ const ROOM_BRIGHTNESS = 1.1;    // pengali warna tekstur ruangan (cahaya sudah b
 // Jet (model asli: hidung -Z, panjang 1902 unit ~ 16.9 m, sumbu tengah x=-318)
 const JET = { scale: 0.00889, center: [-318, 297.5, -4694] };
 // Kursi pilot dalam koordinat jet (meter, hidung +Z): hasil perhitungan dari posisi HUD & dasbor model
-const SEAT = new THREE.Vector3(0, -0.111, 4.07);
+// (punggung menempel di sandaran, paha di atas bantalan)
+const SEAT = new THREE.Vector3(0, -0.045, 4.195);
+const PILOT_SCALE = 0.89;          // topi tidak menyentuh kaca kanopi
 
 // Pose duduk pilot (derajat, Euler XYZ lokal, dikalikan ke rotasi bone saat rest). Hasil solver FK.
 const PILOT_POSE = {
   LeftArm: [62.6, 0, 20.5], LeftForeArm: [0, 0, 30.4],
   RightArm: [116.1, 0, -43.2], RightForeArm: [0, 0, 0],
-  LeftUpLeg: [90, 0, 0], RightUpLeg: [90, 0, 0],
+  LeftUpLeg: [90, 0, 10], RightUpLeg: [90, 0, -10],        // lutut sedikit terbuka: konsol tengah ada di antaranya
   LeftLeg: [-90, 0, 0], RightLeg: [-90, 0, 0],
 };
 const BRIEFING_MAN_POSE = {
@@ -98,6 +100,7 @@ export function createAssets(scene, world, transparents) {
           glassMats.push({ m, base: m.opacity });
           m.depthWrite = false;
           m.envMapIntensity = 0.35;
+          m.roughness = Math.max(m.roughness ?? 0, 0.4);      // pantulan lampu kokpit melebar, bukan bintik putih
           o.castShadow = false;
           o.renderOrder = 2;
           transparents.push(o);
@@ -105,6 +108,9 @@ export function createAssets(scene, world, transparents) {
         if (m.emissive && m.emissive.getHex() !== 0) m.emissiveIntensity *= 0.5;   // HUD hijau jangan menyilaukan
         // panel kokpit tanpa tekstur aslinya putih polos: jadikan layar/panel gelap
         if (gain > 1 && !m.map && !m.transparent && !/remaphydrabody/.test(m.name)) { m.color.setHex(0x14181a); m.roughness = 0.6; m.metalness = 0; }
+        if (/hydra\.026/.test(m.name)) m.onBeforeCompile = (s) => {   // panel ungu (warna kunci tekstur) jadi abu-abu gelap
+          s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  if (min(diffuseColor.r, diffuseColor.b) > diffuseColor.g * 1.6 && diffuseColor.b > 0.12) diffuseColor.rgb = vec3(0.03);');
+        };
         if (m.color) litMats.push({ m, base: m.color.clone().multiplyScalar(m.transparent ? 0.3 : gain) });   // kaca gelap: tidak memutih kena matahari
       });
     });
@@ -130,6 +136,32 @@ export function createAssets(scene, world, transparents) {
     return bones;
   }
 
+  /** Pisahkan dua bom belakang dari mesh jet (satu kiri, satu kanan) supaya bisa dilepas pada 1:36. */
+  function detachBombs(holder) {
+    holder.updateMatrixWorld(true);
+    let src = null;
+    holder.traverse((o) => { if (o.isMesh && /Mat_hydra\.015_/.test(o.material.name)) src = o; });
+    if (!src) { console.warn('[assets] bom pada model jet tidak ditemukan'); return []; }
+    const m = holder.matrixWorld.clone().invert().multiply(src.matrixWorld), rest = [], left = [], right = [];
+    for (const { indices, box } of islands(src)) {
+      const c = box.clone().applyMatrix4(m).getCenter(new THREE.Vector3());
+      (c.z > -2.2 ? rest : c.x > 0 ? left : right).push(...indices);
+    }
+    const bombs = [left, right].filter((l) => l.length).map((indices, i) => {
+      const bomb = subMesh(src, indices, i ? 'bom_kanan' : 'bom_kiri');
+      bomb.geometry.applyMatrix4(m);
+      bomb.geometry.computeBoundingBox();
+      const c = bomb.geometry.boundingBox.getCenter(new THREE.Vector3());
+      bomb.geometry.translate(-c.x, -c.y, -c.z);
+      bomb.geometry.computeBoundingSphere();
+      bomb.position.copy(c);
+      bomb.castShadow = bomb.receiveShadow = true;
+      return bomb;
+    });
+    src.geometry.setIndex(rest);
+    return bombs;
+  }
+
   // ---------- jet + pilot ----------
   async function loadJet(jetGroup, placeholder) {
     const [jetGltf, pilotGltf] = await Promise.all([load('jet.glb'), load('pilot.glb')]);
@@ -143,10 +175,13 @@ export function createAssets(scene, world, transparents) {
     model.position.set(S * JET.center[0], -S * JET.center[1], S * JET.center[2]);
     holder.add(model);
     const rig = createJetRig(model, jetGltf.animations); // harus sebelum tune() (mesh dipecah)
-    tune(model, 2);                                      // abu-abu terang seperti jet pada referensi
+    tune(model, 3.2);                                    // abu-abu terang seperti jet pada referensi
+
+    const bombs = detachBombs(holder);
 
     // pilot duduk di kursi
     const pilot = SkeletonUtils.clone(pilotGltf.scene);
+    pilot.scale.multiplyScalar(PILOT_SCALE);
     const bones = applyPose(pilot, PILOT_POSE);
     tune(pilot);
     const hips = new THREE.Vector3();
@@ -166,7 +201,7 @@ export function createAssets(scene, world, transparents) {
         e.set(
           -g * (head ? 0.06 : 0.07) + 0.015 * Math.sin(time * 1.9) + dizzy * (head ? 0.3 : 0.08),   // kepala terkulai
           head ? side * 0.22 + 0.12 * Math.sin(time * 0.7) : 0,   // menoleh ke arah belokan
-          side * (head ? 0.16 : 0.11),
+          side * (head ? 0.1 : 0.045),          // condong secukupnya: kepala tetap di dalam kanopi
         );
         bone.quaternion.copy(base).multiply(q.setFromEuler(e));
       }
@@ -174,38 +209,26 @@ export function createAssets(scene, world, transparents) {
 
     jetGroup.add(holder);
     if (placeholder) jetGroup.remove(placeholder);
-    return { holder, pilot, rig };
+    return { holder, pilot, rig, bombs };
   }
 
-  // sandaran kursi biru + emblem, seperti ruang briefing pada referensi
-  let seatMats = null;
-  function headrest(h, back) {
-    if (!seatMats) {
-      const c = document.createElement('canvas');
-      c.width = c.height = 128;
-      const g = c.getContext('2d');
-      const disc = (r, col) => { g.fillStyle = col; g.beginPath(); g.arc(64, 64, r, 0, 7); g.fill(); };
-      disc(63, '#b3202a'); disc(46, '#e9e4d8'); disc(42, '#1f3f8f');
-      g.fillStyle = '#e9e4d8';
-      g.beginPath(); [[64, 28], [72, 62], [98, 84], [70, 80], [64, 98], [58, 80], [30, 84], [56, 62]].forEach(([x, y]) => g.lineTo(x, y)); g.fill();
-      const map = new THREE.CanvasTexture(c);
-      map.colorSpace = THREE.SRGBColorSpace;
-      seatMats = [new THREE.MeshStandardMaterial({ color: 0x1c3566, roughness: 0.5 }), new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.7 })];
-    }
-    const s = new THREE.Shape();
-    const w = 0.17 * h, t = 0.36 * h, r = 0.05 * h;
-    s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(w * 0.92, t - r); s.quadraticCurveTo(w * 0.9, t, w * 0.9 - r, t);
-    s.lineTo(-w * 0.9 + r, t); s.quadraticCurveTo(-w * 0.9, t, -w * 0.92, t - r); s.lineTo(-w, 0);
-    const group = new THREE.Group();
-    const pad = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.05 * h, bevelSize: 0.012 * h, bevelThickness: 0.012 * h, bevelSegments: 3 }), seatMats[0]);
-    group.add(pad);
-    for (const [z, ry] of [[0.066 * h, 0], [-0.016 * h, Math.PI]]) {
-      const badge = new THREE.Mesh(new THREE.CircleGeometry(0.06 * h, 32), seatMats[1]);
-      badge.position.set(0.09 * h, 0.27 * h, z); badge.rotation.y = ry;
-      group.add(badge);
-    }
-    group.position.set(0, 0.5 * h, back - 0.075 * h);
-    return group;
+  /** Lengan kursi dibuang hanya pada komandan dan karakter perempuan: badan mereka lebih lebar dari kursinya. */
+  function clearSeats(model) {
+    model.updateMatrixWorld(true);
+    model.traverse((o) => {
+      if (!o.isMesh || !/bureau_sol/.test(o.name) || !o.geometry.index) return;
+      const pos = o.geometry.attributes.position, index = o.geometry.index.array, keep = [];
+      const c = new THREE.Vector3(), v = new THREE.Vector3();
+      for (let i = 0; i < index.length; i += 3) {
+        c.set(0, 0, 0);
+        for (let k = 0; k < 3; k++) c.add(v.fromBufferAttribute(pos, index[i + k]).applyMatrix4(o.matrixWorld));
+        c.divideScalar(3);
+        const armrest = c.y > 0.49 && c.y < 0.72 && PEOPLE.some((p) => p.model !== 'man' && Math.abs(Math.abs(c.z - p.z) - 0.27) < 0.035
+          && (p.yaw > 0 ? c.x > 17.43 && c.x < 17.72 : c.x > 19.18 && c.x < 19.46));
+        if (!armrest) keep.push(index[i], index[i + 1], index[i + 2]);
+      }
+      o.geometry.setIndex(keep);
+    });
   }
 
   // ---------- ruang rapat + orang ----------
@@ -236,6 +259,7 @@ export function createAssets(scene, world, transparents) {
       o.material = m;
     });
     room.add(model);
+    clearSeats(model);
     applyRoom();
 
     // orang: model berdiri diturunkan agar pinggul sejajar dudukan (kaki tertutup meja)
@@ -262,14 +286,13 @@ export function createAssets(scene, world, transparents) {
       person.position.y = -box.min.y;
       const h = box.max.y - box.min.y;
       holder.add(person);
-      const { h: full, back } = seatPerson(holder, person, p.model !== 'man', idlers, PEOPLE.indexOf(p) + 1);
+      const { h: full, back } = seatPerson(holder, person, p.model !== 'man', idlers, PEOPLE.indexOf(p) + 1, p.model === 'commander' ? 0.5 : 1.15);   // tangan komandan di pangkuan, tidak menembus meja
       // pinggul di dudukan kursi, telapak kaki di lantai
       // dudukan ~0.5, sandaran di x = 17.48 (kursi barat) / 19.47 (kursi timur)
       const west = p.yaw > 0;
       const x = west ? THREE.MathUtils.clamp(17.49 - back, p.x, 17.82) : THREE.MathUtils.clamp(19.46 + back, 19.13, p.x);
       holder.position.set(x, 0.51 + 0.065 * full - 0.52 * full, p.z);
       holder.rotation.y = p.yaw;
-      holder.add(headrest(full, back));
       skeletons.push(holder);
       room.add(holder);
       room.updateMatrixWorld(true);
@@ -293,6 +316,8 @@ export function createAssets(scene, world, transparents) {
     get roomBrightness() { return roomBrightness; },
     setBrightness(v) { brightness = v; applyLit(); },
     setRoomBrightness(v) { roomBrightness = v; applyRoom(); },
+    /** Close-up tangan diambil lewat kaca kanopi: kacanya disembunyikan supaya tidak silau. */
+    setGlassVisible(v) { glassMats.forEach(({ m }) => { m.visible = v; }); },
     setGlassScale(v) { glassMats.forEach(({ m, base }) => { m.opacity = Math.min(1, base * v); }); },
   };
 }

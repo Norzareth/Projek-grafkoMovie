@@ -19,8 +19,8 @@ export class Director {
     let acc = 0;
     for (const s of shots) {
       s.type = s.type || 'lookat';
-      s.start = acc;
-      acc += s.duration;
+      s.start = s.timeRange?.[0] ?? acc;         // tepat di potongan, tanpa galat penjumlahan
+      acc = s.start + s.duration;
       s.keys.sort((a, b) => a.t - b.t);
       if (s.type === 'lookat') {
         s._pos = new THREE.CatmullRomCurve3(s.keys.map((k) => new THREE.Vector3(...k.pos)), false, 'centripetal');

@@ -19,13 +19,33 @@ export function createDowndraft(scene, flightAt, heightAt) {
   }
   const map = new THREE.CanvasTexture(c);
   const puffs = Array.from({ length: Math.ceil(RATE * LIFE) }, () => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xdcc8a0, transparent: true, depthWrite: false }));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xf0dcae, transparent: true, depthWrite: false }));
     s.visible = false;
     scene.add(s);
     return s;
   });
 
+  // cincin debu yang mengembang di tempat jet menarik naik (1:15), seperti donat asap
+  const RING_AT = 75.55, ring = Array.from({ length: 90 }, () => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xe2cb98, transparent: true, depthWrite: false }));
+    s.visible = false; scene.add(s);
+    return s;
+  });
+  const c0 = flightAt(RING_AT).pos;
+  const updateRing = (time, hidden) => ring.forEach((s, i) => {
+    const t = time - RING_AT - 0.1 * rnd(i, 3);
+    s.visible = !hidden && t > 0 && t < 8;
+    if (!s.visible) return;
+    const e = 1 - Math.exp(-t * 1.3), R = 5 + 30 * e, r = 1.5 + 7 * e, th = (i / 90) * 6.283 + rnd(i, 1) * 0.1, ph = rnd(i, 2) * 6.283 + t * 1.6;
+    const q = R + r * Math.cos(ph);
+    s.position.set(c0.x + Math.cos(th) * q, heightAt(c0.x, c0.z) + r * 1.05 + r * Math.sin(ph) + 1, c0.z + Math.sin(th) * q);
+    s.scale.setScalar(4 + 8 * e + rnd(i, 4) * 6);
+    s.material.rotation = rnd(i, 5) * 6.28;
+    s.material.opacity = 0.42 * Math.min(1, t * 5) * (1 - t / 8);
+  });
+
   return (time, hidden, camera) => {
+    updateRing(time, hidden);
     const newest = Math.floor(time * RATE);
     puffs.forEach((s, k) => {
       const n = newest - k, born = n / RATE, age = time - born;
