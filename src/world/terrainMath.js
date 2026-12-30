@@ -99,6 +99,10 @@ export function colorAt(h, normalY, x, z) {
   const flat = smooth(0.78, 0.96, normalY);
   c = mix(c, [0.78, 0.64, 0.42], flat * 0.55);
 
+  // lembah: rumput kering kehijauan di bagian landai (seperti lembah pada referensi)
+  const grass = smooth(0.4, 0.62, fbm(x * 0.007 + 31, z * 0.007 + 17, 3)) * smooth(0.55, 0.85, normalY);
+  c = mix(c, [0.37, 0.41, 0.20], grass * 0.75 * (1 - smooth(300, 900, z)));
+
   // dataran atas: semak/pinus kehijauan tak beraturan
   if (h > RIM * 0.93) {
     const g = smooth(0.45, 0.65, fbm(x * 0.004 + 9, z * 0.004 + 2, 3));

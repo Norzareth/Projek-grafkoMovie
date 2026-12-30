@@ -60,7 +60,7 @@ export class CollisionSolver {
 
 // ------------------------------------------------------------------
 //  FLY CAMERA: kamera bebas dengan kontrol yaw, pitch, roll, gerak, dan zoom
-//   Mouse : yaw + pitch             Wheel : movement speed
+//   Mouse : yaw + pitch             Wheel : movement speed (Ctrl + Wheel : zoom)
 //   J / L : yaw kiri/kanan          I / K : pitch naik/turun       Q / E : roll
 //   W S A D : maju/mundur/geser     R / V : naik/turun             Shift : cepat
 // ------------------------------------------------------------------
@@ -103,6 +103,10 @@ export class FlyCamera {
       if (!this.enabled) return;
       e.preventDefault();
       if (e.deltaY === 0) return;
+      if (e.ctrlKey) {                         // Ctrl + scroll = zoom lensa
+        this.fov = THREE.MathUtils.clamp(this.fov + Math.sign(e.deltaY) * 3, 8, 100);
+        return;
+      }
       const factor = e.deltaY < 0 ? 1.2 : 1 / 1.2;
       this.speed = THREE.MathUtils.clamp(this.speed * factor, 5, 2000);
     }, { passive: false });
@@ -202,6 +206,8 @@ export class CameraRig {
     this.orbit.enabled = false;
     this.fly.disable();
     this.mode = m;
+    this.camera.near = 0.5;
+    this.camera.updateProjectionMatrix();
 
     if (m === 'orbit') {
       const target = jet.position.clone();
@@ -303,7 +309,9 @@ export class CameraRig {
       this.lastTargetWorld.copy(pos).addScaledVector(this._tmp, 60);
     } else {
       cam.up.set(0, 1, 0);
+      if (shot.mount && frame) cam.up.applyQuaternion(frame.quat);   // kamera terpasang di jet: horizon yang miring
       cam.lookAt(tgt);
+      cam.up.set(0, 1, 0);
       cam.rotateZ(ev.roll * D2R);
       this.lastTargetWorld.copy(tgt);
     }
@@ -316,8 +324,11 @@ export class CameraRig {
       cam.rotateZ(wob(time, 1.1, 4.3) * amp * 0.003);
     }
 
-    if (Math.abs(cam.fov - ev.fov) > 1e-4) {
+    // kamera di dalam kokpit butuh bidang potong yang sangat dekat
+    const near = shot.mount || ev.type === 'euler' ? 0.06 : 0.5;
+    if (Math.abs(cam.fov - ev.fov) > 1e-4 || cam.near !== near) {
       cam.fov = ev.fov;
+      cam.near = near;
       cam.updateProjectionMatrix();
     }
   }

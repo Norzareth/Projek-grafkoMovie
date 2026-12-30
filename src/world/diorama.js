@@ -22,12 +22,12 @@ export function createDiorama(scene) {
   const col = [];
   const light = new THREE.Vector3(-0.5, 0.7, 0.5).normalize(), v = new THREE.Vector3();
   for (let i = 0; i < n.count; i++) {
-    const c = 0.015 + 0.16 * Math.max(0, v.fromBufferAttribute(n, i).dot(light)) + 0.025 * Math.abs(Math.sin(q.getX(i) * 0.31));
+    const c = 0.007 + 0.12 * Math.max(0, v.fromBufferAttribute(n, i).dot(light)) + 0.008 * Math.abs(Math.sin(q.getX(i) * 0.31));
     col.push(c * 0.9, c, c * 1.05);
   }
   flatGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   group.add(new THREE.Mesh(flatGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false })));
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(4000, 2400), new THREE.MeshBasicMaterial({ color: 0x0b1114, fog: false }));
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(4000, 2400), new THREE.MeshBasicMaterial({ color: 0x05090b, fog: false }));
   back.position.set(0, 0, -600);
   group.add(back);
 

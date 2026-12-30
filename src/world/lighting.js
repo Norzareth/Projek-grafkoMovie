@@ -19,9 +19,9 @@ const COL_KEYS = ['sunColor', 'ambColor', 'hemiSky', 'hemiGround', 'fogColor', '
 
 export const PRESETS = {
   golden: {
-    sky: true, sunElev: 12, sunAzim: 290, sunColor: 0xffd7a0, sunInt: 3.15,
-    ambColor: 0xffe6cc, ambInt: 0.68, hemiSky: 0x9fc2ff, hemiGround: 0xa66a3e, hemiInt: 1.20,
-    fogColor: 0x8f8470, bg: 0x8f8470, fogNear: 800, fogFar: 6500, exposure: 0.62,
+    sky: true, sunElev: 24, sunAzim: 312, sunColor: 0xffd9a4, sunInt: 3.4,
+    ambColor: 0xffe6cc, ambInt: 0.7, hemiSky: 0xb9cde8, hemiGround: 0xa67a4e, hemiInt: 1.3,
+    fogColor: 0xa8946e, bg: 0xa8946e, fogNear: 500, fogFar: 6000, exposure: 0.47,
     turbidity: 3, rayleigh: 2.4, mie: 0.0015, mieG: 0.86,
     saturation: 0.9, contrast: 1.1, tint: [1.04, 1.0, 0.93], vignette: 0.5, grain: 0.035,
     bloom: 0.08, bloomThreshold: 0.97, aberration: 0.0012, jetGlow: 40,
@@ -29,15 +29,15 @@ export const PRESETS = {
   noon: {
     sky: true, sunElev: 55, sunAzim: 200, sunColor: 0xfff3dc, sunInt: 3.38,
     ambColor: 0xdfeaff, ambInt: 0.83, hemiSky: 0xbcd7ff, hemiGround: 0xb98b62, hemiInt: 1.42,
-    fogColor: 0x8f8470, bg: 0x8f8470, fogNear: 1000, fogFar: 7500, exposure: 0.62,
+    fogColor: 0xaab4bb, bg: 0xaab4bb, fogNear: 1000, fogFar: 7500, exposure: 0.46,
     turbidity: 3, rayleigh: 1.4, mie: 0.0015, mieG: 0.8,
     saturation: 1.0, contrast: 1.05, tint: [1, 1, 1], vignette: 0.35, grain: 0.03,
     bloom: 0.08, bloomThreshold: 0.97, aberration: 0.001, jetGlow: 40,
   },
   dusk: {
-    sky: true, sunElev: 16, sunAzim: 300, sunColor: 0xffd2a0, sunInt: 2.25,
-    ambColor: 0x9a7fa8, ambInt: 0.60, hemiSky: 0x6a7fbf, hemiGround: 0x6e3b2b, hemiInt: 0.90,
-    fogColor: 0x8f8470, bg: 0x8f8470, fogNear: 500, fogFar: 5500, exposure: 0.62,
+    sky: true, sunElev: 13, sunAzim: 318, sunColor: 0xffa25c, sunInt: 4.4,
+    ambColor: 0xb090a0, ambInt: 0.95, hemiSky: 0x9a93bd, hemiGround: 0x8a5038, hemiInt: 1.5,
+    fogColor: 0xb07f62, bg: 0xb07f62, fogNear: 250, fogFar: 3600, exposure: 0.62,
     turbidity: 3, rayleigh: 3.2, mie: 0.0015, mieG: 0.9,
     saturation: 0.9, contrast: 1.15, tint: [1.05, 0.97, 0.95], vignette: 0.6, grain: 0.04,
     bloom: 0.08, bloomThreshold: 0.97, aberration: 0.0014, jetGlow: 40,
@@ -45,15 +45,15 @@ export const PRESETS = {
   indoor: {
     sky: false, sunElev: 50, sunAzim: 200, sunColor: 0xfff1dc, sunInt: 1.0,
     ambColor: 0xffeedd, ambInt: 1.6, hemiSky: 0xdfe6f0, hemiGround: 0x6b5a48, hemiInt: 1.2,
-    fogColor: 0x15171b, bg: 0x15171b, fogNear: 20000, fogFar: 40000, exposure: 0.95,
+    fogColor: 0x15171b, bg: 0xd9c49a, fogNear: 20000, fogFar: 40000, exposure: 0.95,
     turbidity: 4, rayleigh: 1, mie: 0.004, mieG: 0.8,
     saturation: 0.95, contrast: 1.08, tint: [1.02, 1.0, 0.96], vignette: 0.55, grain: 0.04,
     bloom: 0.25, bloomThreshold: 0.9, aberration: 0.001, jetGlow: 0,
   },
   tactical: {
-    sky: false, sunElev: 40, sunAzim: 200, sunColor: 0xdddddd, sunInt: 2.2,
-    ambColor: 0x999999, ambInt: 1.6, hemiSky: 0x999999, hemiGround: 0x222222, hemiInt: 0.9,
-    fogColor: 0x55706a, bg: 0x55706a, fogNear: 1500, fogFar: 9000, exposure: 1.05,
+    sky: false, sunElev: 40, sunAzim: 200, sunColor: 0xd5e2e6, sunInt: 3.2,
+    ambColor: 0x8fa0a6, ambInt: 0.22, hemiSky: 0x8fa0a6, hemiGround: 0x111516, hemiInt: 0.2,
+    fogColor: 0x0b1215, bg: 0x0b1215, fogNear: 1500, fogFar: 9000, exposure: 1.05,
     turbidity: 4, rayleigh: 1, mie: 0.004, mieG: 0.8,
     saturation: 0.9, contrast: 1.2, tint: [1, 1, 1], vignette: 0.6, grain: 0.015,
     bloom: 0.15, bloomThreshold: 0.9, aberration: 0.001, jetGlow: 0,
@@ -115,6 +115,10 @@ export function createLighting(scene, renderer) {
   const user = { amb: 1, sun: 1, spec: 1, shine: 1, env: true, envScale: 1, exposure: 1, shadows: true };
   let view = 'full';
   let envTimer = 0;
+  let shadowR = SHADOW_R;
+  scene.environment = cubeRT.texture;          // pantulan langit untuk material PBR (jet, pilot)
+  scene.environmentIntensity = 0.55;
+  let envReady = false, envFor = null;
   const dir = new THREE.Vector3();
   const _f = new THREE.Vector3();
 
@@ -159,6 +163,7 @@ export function createLighting(scene, renderer) {
       envSky.visible = target.sky;
       envScene.background = target.sky ? null : cur.bg.clone();
       cubeCam.update(renderer, envScene);
+      cubeRT.texture.needsPMREMUpdate = true;
     } catch (err) {
       console.warn('[lighting] env map gagal dibuat:', err);
     }
@@ -177,6 +182,7 @@ export function createLighting(scene, renderer) {
 
     setPreset(name, instant = false) {
       if (!PRESETS[name]) return;
+      const same = instant && envReady && name === api.presetName && envTimer <= 0;
       api.presetName = name;
       target = PRESETS[name];
       setTargetCols(target);
@@ -185,9 +191,10 @@ export function createLighting(scene, renderer) {
         COL_KEYS.forEach((k) => cur[k].copy(tgtCol[k]));
         cur.tint = [...target.tint];
         syncSky();
-        rebuildEnv();
+        // peta pantulan hanya dibuat ulang bila langitnya memang berganti
+        if (!same && target.sky && envFor !== name) { rebuildEnv(); envFor = name; envReady = true; }
       } else {
-        envTimer = 1.6;
+        envTimer = 1.6; envFor = name;
       }
     },
 
@@ -202,6 +209,15 @@ export function createLighting(scene, renderer) {
       glow.position.set(0, 0, -7.5);
       jet.add(glow);
       api.glow = glow;
+    },
+
+    /** Jangkauan shadow map: sempit untuk shot dekat (bayangan tajam), lebar untuk wide shot. */
+    setShadowRange(r) {
+      if (r === shadowR) return;
+      shadowR = r;
+      Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r });
+      sun.shadow.camera.updateProjectionMatrix();
+      sun.shadow.normalBias = 0.25 + 2.2 * r / SHADOW_R;
     },
 
     update(dt, focus, camera) {
@@ -237,6 +253,7 @@ export function createLighting(scene, renderer) {
       fog.near = env ? cur.fogNear : 1e6;
       fog.far = env ? cur.fogFar : 2e6;
 
+      scene.environmentIntensity = env && target.sky ? 0.45 * user.envScale : 0;
       renderer.toneMappingExposure = cur.exposure * user.exposure;
       if (api.glow) api.glow.intensity = cur.jetGlow;
 

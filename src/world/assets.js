@@ -72,6 +72,8 @@ export function createAssets(scene, world, transparents) {
   const idlers = [];
   let pilotIdle = null;
   let controls = null;
+  let room = null;
+  const skeletons = [];   // akar skeleton (pilot, peserta) untuk SkeletonHelper
   const litMats = [];     // { m, base }  material PBR yang kecerahannya diatur
   const roomMats = [];    // { m, base }
   const glassMats = [];   // { m, base }  material transparan pada jet
@@ -82,7 +84,7 @@ export function createAssets(scene, world, transparents) {
   const applyRoom = () => roomMats.forEach(({ m, base }) => m.color.copy(base).multiplyScalar(roomBrightness));
 
   /** Atur bayangan, kecerahan, dan material transparan pada sebuah model. */
-  function tune(root) {
+  function tune(root, gain = 1) {
     root.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = true;
@@ -95,12 +97,15 @@ export function createAssets(scene, world, transparents) {
         if (m.transparent) {            // kaca kanopi & HUD jet
           glassMats.push({ m, base: m.opacity });
           m.depthWrite = false;
+          m.envMapIntensity = 0.35;
           o.castShadow = false;
           o.renderOrder = 2;
           transparents.push(o);
         }
         if (m.emissive && m.emissive.getHex() !== 0) m.emissiveIntensity *= 0.5;   // HUD hijau jangan menyilaukan
-        if (m.color) litMats.push({ m, base: m.color.clone() });
+        // panel kokpit tanpa tekstur aslinya putih polos: jadikan layar/panel gelap
+        if (gain > 1 && !m.map && !m.transparent && !/remaphydrabody/.test(m.name)) { m.color.setHex(0x14181a); m.roughness = 0.6; m.metalness = 0; }
+        if (m.color) litMats.push({ m, base: m.color.clone().multiplyScalar(m.transparent ? 0.3 : gain) });   // kaca gelap: tidak memutih kena matahari
       });
     });
     applyLit();
@@ -138,7 +143,7 @@ export function createAssets(scene, world, transparents) {
     model.position.set(S * JET.center[0], -S * JET.center[1], S * JET.center[2]);
     holder.add(model);
     const rig = createJetRig(model, jetGltf.animations); // harus sebelum tune() (mesh dipecah)
-    tune(model);
+    tune(model, 2);                                      // abu-abu terang seperti jet pada referensi
 
     // pilot duduk di kursi
     const pilot = SkeletonUtils.clone(pilotGltf.scene);
@@ -149,6 +154,7 @@ export function createAssets(scene, world, transparents) {
     pilot.position.copy(SEAT).sub(hips);                // pinggul tepat di kursi, menghadap +Z (searah hidung)
     holder.add(pilot);
     controls = createCockpitControls(holder, pilot, bones);
+    skeletons.push(pilot);
     // pilot ikut miring: badan & kepala bereaksi pada bank dan pitch jet
     const rest = ['Spine', 'Spine1', 'Neck', 'Head'].map((n) => bones[n] && [bones[n], bones[n].quaternion.clone(), n]).filter(Boolean);
     const e = new THREE.Euler(), q = new THREE.Quaternion();
@@ -171,10 +177,41 @@ export function createAssets(scene, world, transparents) {
     return { holder, pilot, rig };
   }
 
+  // sandaran kursi biru + emblem, seperti ruang briefing pada referensi
+  let seatMats = null;
+  function headrest(h, back) {
+    if (!seatMats) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      const disc = (r, col) => { g.fillStyle = col; g.beginPath(); g.arc(64, 64, r, 0, 7); g.fill(); };
+      disc(63, '#b3202a'); disc(46, '#e9e4d8'); disc(42, '#1f3f8f');
+      g.fillStyle = '#e9e4d8';
+      g.beginPath(); [[64, 28], [72, 62], [98, 84], [70, 80], [64, 98], [58, 80], [30, 84], [56, 62]].forEach(([x, y]) => g.lineTo(x, y)); g.fill();
+      const map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      seatMats = [new THREE.MeshStandardMaterial({ color: 0x1c3566, roughness: 0.5 }), new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.7 })];
+    }
+    const s = new THREE.Shape();
+    const w = 0.17 * h, t = 0.36 * h, r = 0.05 * h;
+    s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(w * 0.92, t - r); s.quadraticCurveTo(w * 0.9, t, w * 0.9 - r, t);
+    s.lineTo(-w * 0.9 + r, t); s.quadraticCurveTo(-w * 0.9, t, -w * 0.92, t - r); s.lineTo(-w, 0);
+    const group = new THREE.Group();
+    const pad = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.05 * h, bevelSize: 0.012 * h, bevelThickness: 0.012 * h, bevelSegments: 3 }), seatMats[0]);
+    group.add(pad);
+    for (const [z, ry] of [[0.066 * h, 0], [-0.016 * h, Math.PI]]) {
+      const badge = new THREE.Mesh(new THREE.CircleGeometry(0.06 * h, 32), seatMats[1]);
+      badge.position.set(0.09 * h, 0.27 * h, z); badge.rotation.y = ry;
+      group.add(badge);
+    }
+    group.position.set(0, 0.5 * h, back - 0.075 * h);
+    return group;
+  }
+
   // ---------- ruang rapat + orang ----------
   async function loadRoom() {
     const [roomGltf, man, commander, woman] = await Promise.all([load('room.glb'), load('man.glb'), load('commander.glb'), load('woman.glb')]);
-    const room = new THREE.Group();
+    room = new THREE.Group();
     room.position.set(ROOM_OFFSET[0], ROOM_OFFSET[1], ROOM_OFFSET[2]);
 
     // Cahaya ruangan sudah "dipanggang" di tekstur -> pakai material tanpa lampu (Basic)
@@ -231,8 +268,9 @@ export function createAssets(scene, world, transparents) {
       const west = p.yaw > 0;
       const x = west ? THREE.MathUtils.clamp(17.49 - back, p.x, 17.82) : THREE.MathUtils.clamp(19.46 + back, 19.13, p.x);
       holder.position.set(x, 0.51 + 0.065 * full - 0.52 * full, p.z);
-      console.log('[seat]', p.model, full.toFixed(2), back.toFixed(2), x.toFixed(2));
       holder.rotation.y = p.yaw;
+      holder.add(headrest(full, back));
+      skeletons.push(holder);
       room.add(holder);
       room.updateMatrixWorld(true);
       scene.updateMatrixWorld(true);
@@ -243,12 +281,13 @@ export function createAssets(scene, world, transparents) {
   }
 
   return {
-    loadJet, loadRoom, heads,
+    loadJet, loadRoom, heads, skeletons,
+    get room() { return room; },
     get grip() { return controls?.grip; },
     animate(time, flightAt, inRoom, dizzy = 0) {
-      pilotIdle?.(time, { ...flightAt(time), dizzy });
+      if (!inRoom) pilotIdle?.(time, { ...flightAt(time), dizzy });
+      if (inRoom) { idlers.forEach((d) => idle(d, time)); return; }
       controls?.update(flightAt, time, dizzy);
-      if (inRoom) idlers.forEach((d) => idle(d, time));
     },
     get brightness() { return brightness; },
     get roomBrightness() { return roomBrightness; },

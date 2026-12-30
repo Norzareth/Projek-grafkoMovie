@@ -37,16 +37,17 @@ export function createCockpitControls(holder, pilot, bones) {
   const grip = V().set(0, shR.y - 0.55 * L, shR.z + 0.6 * L);  // selalu dalam jangkauan
   const throttle = V().set(shL.x + 0.12 * L, shL.y - 0.6 * L, shL.z + 0.55 * L);
 
-  const black = new THREE.MeshBasicMaterial({ color: 0x17191b }), grey = new THREE.MeshBasicMaterial({ color: 0x3a3f43 });
-  const red = new THREE.MeshBasicMaterial({ color: 0xb02a20 });
+  // Phong: highlight specular pada tuas terlihat saat di-close-up
+  const phong = (color, shininess) => new THREE.MeshPhongMaterial({ color, specular: 0x9a9a9a, shininess });
+  const black = phong(0x1b1d20, 50), grey = phong(0x43484d, 90), red = phong(0xb02a20, 70);
   const lever = (at, length) => {
     const bone = new THREE.Bone();
     bone.position.copy(at).y -= length;
     const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); bone.add(m); };
-    add(new THREE.CylinderGeometry(0.08 * L, 0.11 * L, 0.1 * L, 12), grey, 0, 0, 0);          // pangkal
+    add(new THREE.CylinderGeometry(0.045 * L, 0.065 * L, 0.08 * L, 16), grey, 0, 0, 0);          // pangkal
     add(new THREE.CylinderGeometry(0.022 * L, 0.028 * L, length, 8), grey, 0, length / 2, 0); // batang
     add(new THREE.CapsuleGeometry(0.045 * L, 0.12 * L, 4, 10), black, 0, length, 0);          // gagang
-    add(new THREE.SphereGeometry(0.018 * L, 8, 8), red, 0, length + 0.11 * L, -0.02 * L);     // tombol
+    add(new THREE.SphereGeometry(0.011 * L, 12, 12), red, 0, length + 0.11 * L, -0.02 * L);     // tombol
     holder.add(bone);
     return bone;
   };

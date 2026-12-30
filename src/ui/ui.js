@@ -113,6 +113,7 @@ export function initUI(app) {
     else if (k === 't' || k === 'T') { rig.orbit.autoRotate = !rig.orbit.autoRotate; app.toast(`Orbit auto-rotate: ${rig.orbit.autoRotate ? 'ON' : 'OFF'}`); }
     else if (k === 'p' || k === 'P') app.recordPose();
     else if (k === 'o' || k === 'O') setOverlay(!overlayOn);
+    else if (k === 'h' || k === 'H') { document.body.classList.toggle('clean'); window.dispatchEvent(new Event('resize')); }
     else if (k === '[') app.nudgeFov(-1);
     else if (k === ']') app.nudgeFov(1);
     else if (k === ',') jumpShot(-1);

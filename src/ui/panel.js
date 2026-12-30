@@ -20,7 +20,7 @@ export function initPanel({ rig, lighting, postfx, world }) {
   // ---------------- JET ----------------
   const fj = gui.addFolder('Jet');
   const c = world.controls;
-  fj.add(c, 'skeleton').name('Tampilkan skeleton');
+  fj.add(c, 'skeleton').name('Tampilkan skeleton (semua)');
   fj.add(c, 'auto').name('Kemudi otomatis');
   fj.add(c, 'roll', -1, 1, 0.01).name('Aileron (manual)');
   fj.add(c, 'pitch', -1, 1, 0.01).name('Stabilator (manual)');

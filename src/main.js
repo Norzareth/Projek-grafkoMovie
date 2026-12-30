@@ -17,7 +17,7 @@ const canvas = document.getElementById('c');
 const stage = document.getElementById('stage');
 const toastEl = document.getElementById('toast');
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });   // MSAA ada di composer
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;   // diterapkan oleh OutputPass (post-processing)
 
@@ -66,9 +66,9 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 
-// ---------- pose recorder (hanya mode free) ----------
+// ---------- pose recorder ----------
 function recordPose() {
-  if (rig.mode !== 'free') { toast('Aktifkan Free cam dulu (F)'); return; }
+  if (rig.mode === 'directed') { toast('Pindah dulu ke fly (F) atau mode lain (C)'); return; }
   const e = director.evaluate(time);
   const shot = e.shot;
   if (shot.type !== 'lookat') {
@@ -76,10 +76,10 @@ function recordPose() {
     return;
   }
   const p = camera.position.clone();
-  const t = rig.orbit.target.clone();
-  if (shot.space === 'jet') {
-    world.jet.worldToLocal(p);
-    world.jet.worldToLocal(t);
+  const t = rig.lastTargetWorld.clone();
+  if (shot.space !== 'world') {
+    const inv = world.jetFrame(shot.space, shot, time).matrix.clone().invert();
+    p.applyMatrix4(inv); t.applyMatrix4(inv);
   }
   const f = (v) => `[${v.x.toFixed(1)}, ${v.y.toFixed(1)}, ${v.z.toFixed(1)}]`;
   const line = `{ t: ${e.local.toFixed(2)}, pos: ${f(p)}, target: ${f(t)}, roll: 0, fov: ${camera.fov.toFixed(1)} },`;
@@ -125,15 +125,51 @@ world.ready.then(() => {
   // insert tangan: kamera di samping dada pilot, menyorot stick
   const grip = world.assets.grip;
   for (const s of director.shots) {
-    if (s.id !== 'hand' || !grip) continue;
+    if (!s.id.startsWith('hand@') || !grip) continue;
     s._tgt.points.forEach((p) => p.copy(grip));
-    s._pos.points.forEach((p) => p.set(grip.x - 0.72, grip.y + 0.6, grip.z + 0.05));
-    s.dof = null;
+    s._pos.points.forEach((p) => p.set(grip.x - 0.5, grip.y + 0.3, grip.z + 0.3));
+    s.dof.focus = s._pos.points[0].distanceTo(grip);
   }
+  warmUp();
   toast('Aset selesai dimuat');
 });
 
 resize();
+
+/** Gambar semua lokasi sekali saat loading (shader + tekstur masuk GPU), supaya tidak tersendat saat cut. */
+function warmUp() {
+  const saved = [];
+  scene.traverse((o) => {
+    saved.push([o, o.visible, o.frustumCulled]);
+    if (!o.isLight) o.visible = true;
+    o.frustumCulled = false;
+  });
+  world.updateJet(8, director.evaluate(8).shot);
+  camera.position.copy(world.jet.position).add(new THREE.Vector3(12, 4, 20));
+  camera.lookAt(world.jet.position);
+  lighting.update(0, world.jet.position, camera);
+  for (const radar of [true, false]) { world.setRadar(radar); postfx.render(0); }
+  saved.forEach(([o, v, c]) => { o.visible = v; o.frustumCulled = c; });
+  lastShot = -1;                                  // preset cahaya shot aktif dipasang ulang
+}
+
+// ---------- resolusi adaptif: turun bila FPS rendah, hanya berganti saat cut agar tidak terlihat ----------
+const maxRatio = renderer.getPixelRatio();
+let ratio = maxRatio, slow = 0, frames = 0;
+function adaptQuality(dt, cut) {
+  frames++; slow += dt;
+  if (!cut || frames < 30) return;
+  const fps = frames / slow;
+  frames = 0; slow = 0;
+  const next = THREE.MathUtils.clamp(fps < 40 ? ratio * 0.88 : fps > 56 ? ratio * 1.1 : ratio, maxRatio * 0.7, maxRatio);
+  if (Math.abs(next - ratio) < 0.02) return;
+  ratio = next;
+  renderer.setPixelRatio(ratio);
+  postfx.setPixelRatio(ratio);
+  resize();
+}
+
+if (import.meta.env.DEV) window.__film = { postfx, lighting, world, renderer, scene, camera };   // untuk profiling
 
 // ---------- loop ----------
 const clock = new THREE.Clock();
@@ -154,7 +190,8 @@ function frame() {
     if (info.aspect !== currentAspect) { currentAspect = info.aspect; resize(); }
 
     // ganti shot -> ganti preset lighting (tema) + efek cut
-    if (info.ev.index !== lastShot) {
+    const cut = info.ev.index !== lastShot;
+    if (cut) {
       lastShot = info.ev.index;
       if (rig.mode === 'directed') {
         if (lighting.auto) lighting.setPreset(info.ev.shot.lighting || 'golden', true);
@@ -170,7 +207,7 @@ function frame() {
     if (shot.diorama) world.diorama.update(shot.diorama.from + (shot.diorama.to - shot.diorama.from) * (info.ev.local / shot.duration));
     // kamera pod target: gambar langsung dari bawah jet ke sasaran
     const pod = directed && shot.overlay?.type === 'mfd';
-    canvas.style.filter = pod ? 'grayscale(1) contrast(1.25)' : '';
+    canvas.style.filter = pod ? 'grayscale(1) brightness(0.62) contrast(1.3)' : '';
     if (pod) {
       const near = THREE.MathUtils.clamp((TARGET[2] - world.jet.position.z) / 1400, 0.3, 1);   // makin dekat makin turun
       camera.position.set(TARGET[0] + 60 * near, TARGET[1] + 90 + 260 * near, TARGET[2] - 320 * near);
@@ -182,22 +219,31 @@ function frame() {
     world.setRadar(world.route.visible);
     world.route.userData.update(time, camera);
     const dizzy = directed ? blackoutAt(time) : 0;
-    world.assets.animate(time, world.flight, camera.position.x < -8000, dizzy);
+    const indoor = camera.position.x < -8000;
+    world.canopyDust.update(time, directed && !!shot.dust);
+    world.clouds.update(time, !indoor && !shot.diorama);
+    world.setLocation(indoor, directed && !!shot.diorama);
+    world.assets.animate(time, world.flight, indoor, dizzy);
     blackout ??= createBlackout(document.getElementById('overlay'));
-    blackout(time, dizzy, camera, canvas, pod);
-    world.downdraft(time, shot.lighting === 'tactical' || !!shot.diorama);
+    blackout(time, shot.overlay?.type === 'time' ? 0 : dizzy, camera, canvas, pod);
+    world.downdraft(time, indoor || shot.lighting === 'tactical' || !!shot.diorama, camera);
     world.explosion.update(directed && shot.fx && shot.fx.type === 'explosion' ? info.ev.local - shot.fx.at : -1);
     overlay.update(directed ? info.ev : NO_OVERLAY);
 
+    lighting.setShadowRange(rig.jetDistance < 60 ? 160 : 700);
+    lighting.sun.shadow.autoUpdate = !indoor && !shot.diorama;
     lighting.update(dt, rig.focusPoint, camera);
 
     // depth of field: fokus ke jet (rack focus mengikuti jarak kamera ke jet)
     const cfg = rig.mode === 'directed' ? info.ev.shot.dof : MANUAL_DOF;
     let dof = null;
     if (cfg) dof = { focus: cfg.focus === 'jet' ? rig.jetDistance : cfg.focus, aperture: cfg.aperture, maxblur: cfg.maxblur };
-    postfx.update(dt, time, { cur: lighting.cur, dof });
+    postfx.update(dt, time, { cur: lighting.cur, dof, speed: directed ? shot.speed : 0 });
 
-    postfx.render(dt);
+    // layar HUD penuh menutup canvas, jadi adegan 3D tidak perlu digambar
+    const covered = directed && (shot.overlay?.type === 'time' || shot.overlay?.type === 'gwarn');
+    if (!covered) postfx.render(dt);
+    if (playing) adaptQuality(dt, cut);
     ui.refresh();
     panel.sync();
   } catch (err) {

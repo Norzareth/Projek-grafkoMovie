@@ -19,13 +19,13 @@ export function createDowndraft(scene, flightAt, heightAt) {
   }
   const map = new THREE.CanvasTexture(c);
   const puffs = Array.from({ length: Math.ceil(RATE * LIFE) }, () => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xd9bf8e, transparent: true, depthWrite: false }));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xdcc8a0, transparent: true, depthWrite: false }));
     s.visible = false;
     scene.add(s);
     return s;
   });
 
-  return (time, hidden) => {
+  return (time, hidden, camera) => {
     const newest = Math.floor(time * RATE);
     puffs.forEach((s, k) => {
       const n = newest - k, born = n / RATE, age = time - born;
@@ -42,7 +42,9 @@ export function createDowndraft(scene, flightAt, heightAt) {
       s.position.set(x, heightAt(x, z) + 2 + ease * (6 + 22 * rnd(n, 6)) * power, z);
       s.scale.setScalar((5 + ease * (20 + 30 * rnd(n, 8))) * (0.6 + 0.4 * power));   // ukuran acak, tidak seperti kubah
       s.material.rotation = rnd(n, 7) * 6.28;
-      s.material.opacity = Math.min(1, age * 6) * (1 - f) * 0.75 * Math.min(power, 1);
+      s.material.opacity = Math.min(1, age * 6) * (1 - f) * 0.6 * Math.min(power, 1);
+      // puff yang menempel di lensa dipudarkan supaya tidak menutup layar
+      s.material.opacity *= THREE.MathUtils.smoothstep(s.position.distanceTo(camera.position), 25, 110);
       s.visible = true;
     });
   };

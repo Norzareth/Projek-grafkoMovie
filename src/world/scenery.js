@@ -3,7 +3,9 @@ import * as THREE from 'three';
 // Pegunungan jauh dan garis-garis jalur di gurun, supaya arah dan kecepatan terasa.
 const rnd = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
 
-export function createScenery(scene) {
+export function createScenery(parent) {
+  const scene = new THREE.Group();
+  parent.add(scene);
   const rock = new THREE.MeshLambertMaterial({ color: 0x6f6455, flatShading: true });
   for (let i = 0; i < 46; i++) {
     const a = (i / 46) * Math.PI * 1.5 - Math.PI * 0.25;          // setengah lingkar di ujung gurun
@@ -30,4 +32,5 @@ export function createScenery(scene) {
     scene.add(m);
   };
   for (let i = 0; i < 90; i++) strip((rnd(i, 5) - 0.5) * 900, 1150 + rnd(i, 6) * 1600, 2 + rnd(i, 7) * 5, 30 + rnd(i, 8) * 160, (rnd(i, 9) - 0.5) * 1.2);
+  return scene;
 }

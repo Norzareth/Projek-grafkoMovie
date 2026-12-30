@@ -6,19 +6,24 @@ import { TARGET } from '../data/layout.js';
 import { createDiorama } from './diorama.js';
 import { createScenery } from './scenery.js';
 import { createDowndraft } from '../fx/downdraft.js';
+import { createClouds } from './clouds.js';
+import { createCanopyDust } from '../fx/canopyDust.js';
+import { createVegetation, groundTexture } from './vegetation.js';
 
 // ===================== PENGATURAN =====================
 const SEGMENTS = 360;       // detail mesh terrain
+const CHUNKS = 10;          // petak terrain per sisi (untuk culling)
 const FLIGHT_ALT = 240;     // tinggi jet di atas dasar ngarai
 const JET_SPEED = 140;      // unit/detik
 const PATH_Z_START = -3600;
 const PATH_Z_END = 3600;
 const WATER_Y = 2.2;
+// [detik, z, tinggi, roll (derajat), geser samping]
 const FLIGHT = [
-  [[0,-2200,230,0,0],[10,-1800,200,-35,20],[23,-1300,170,10,0],[35,-900,200,0,0]],
-  [[35,-1500,340,0,0],[38,-1250,300,10,0],[42,-900,160,-15,0],[47,-500,140,0,0]],
-  [[47,-1600,140,0,0],[49,-1420,130,70,40],[51,-1240,125,-75,-40],[53,-1060,120,85,45],[55,-880,125,-95,-50],[57,-700,120,80,45],[59,-520,125,-70,-35],[61,-340,140,45,30],[64,-100,160,-60,0],[66,100,170,0,0]],
-  [[66,700,220,0,0],[70,900,100,0,0],[75,1100,22,3,0],[77,1180,28,0,0],[79,1250,100,0,0],[83,1340,230,0,0],[87,1460,430,0,0],[91,1620,650,0,0],[94,1750,740,180,0],[97,1870,700,180,0],[99.5,1970,590,360,0],[103.5,2110,430,360,0],[107,2250,265,360,0],[107.8,2285,252,360,0],[108.6,2315,268,360,0],[110,2360,335,360,0],[112,2420,440,360,0],[114,2480,540,360,0],[117,2580,650,360,0]],
+  [[0,-2650,230,0,0],[10,-2050,200,-35,10],[23,-1300,180,10,0],[35,-560,210,0,0]],
+  [[35,-2300,1000,-4,0],[38.5,-1750,1012,6,0],[42,-1200,1000,-3,0]],
+  [[42,-2600,190,0,0],[47,-2080,160,10,0],[49,-1850,150,60,8],[51,-1620,150,-70,-8],[53,-1390,152,75,8],[54.2,-1250,156,-60,-5],[55.8,-1060,160,-360,0],[57,-910,155,-285,6],[59,-660,155,-425,-8],[61,-420,165,-335,4],[64,-60,185,-400,0],[66,200,200,-360,0]],
+  [[66,700,220,0,0],[70,900,100,0,0],[75,1100,22,3,0],[77,1180,28,0,0],[79,1250,100,0,0],[82,1318,190,35,0],[83,1340,230,0,0],[84.3,1378,295,180,0],[85.1,1402,335,360,0],[87,1460,420,360,0],[89,1540,400,360,0],[91,1620,330,352,0],[92.5,1690,400,370,0],[94,1750,560,540,0],[97,1870,680,540,0],[99.5,1970,590,720,0],[103.5,2110,430,720,0],[107,2250,265,720,0],[107.8,2285,252,720,0],[108.6,2315,268,720,0],[110,2360,335,720,0],[112,2420,440,720,0],[114,2480,540,720,0],[117,2580,650,720,0]],
 ];
 function flightAt(t) {
   const seg = FLIGHT.find((s) => t < s[s.length - 1][0]) || FLIGHT[FLIGHT.length - 1];
@@ -111,18 +116,36 @@ function buildTerrain(lighting) {
     col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2];
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.computeBoundingSphere();
 
   // batuan: specular lemah (permukaan kasar), shininess rendah
   const mat = new THREE.MeshPhongMaterial({
-    color: 0xffffff, vertexColors: true, flatShading: true,
+    color: 0xffffff, vertexColors: true, flatShading: true, map: groundTexture(SIZE / 90),
     specular: 0x2a1f16, shininess: 6,
   });
   lighting.register(mat);
 
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.castShadow = true;      // dinding ngarai menjatuhkan bayangan
-  mesh.receiveShadow = true;
-  return mesh;
+  // dipecah menjadi petak supaya bagian di luar pandangan (kamera & shadow) tidak digambar
+  const group = new THREE.Group();
+  const step = SEGMENTS / CHUNKS, row = SEGMENTS + 1, v = new THREE.Vector3();
+  for (let cz = 0; cz < CHUNKS; cz++) for (let cx = 0; cx < CHUNKS; cx++) {
+    const idx = [], box = new THREE.Box3();
+    for (let j = cz * step; j < (cz + 1) * step; j++) for (let i = cx * step; i < (cx + 1) * step; i++) {
+      const a = j * row + i, b = a + row;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+      box.expandByPoint(v.fromBufferAttribute(pos, a)).expandByPoint(v.fromBufferAttribute(pos, b + 1));
+    }
+    const part = new THREE.BufferGeometry();
+    for (const n of ['position', 'normal', 'uv', 'color']) part.setAttribute(n, geo.attributes[n]);
+    part.setIndex(idx);
+    part.boundingBox = box.expandByScalar(20);
+    part.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const mesh = new THREE.Mesh(part, mat);
+    mesh.castShadow = true;    // dinding ngarai menjatuhkan bayangan
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return { group, geo, mat };
 }
 
 // ---------- sungai: pita transparan di dasar ngarai ----------
@@ -155,7 +178,7 @@ function buildRiver(lighting) {
     color: 0x3b5c52, specular: 0xffffff, shininess: 200,
     transparent: true, opacity: 0.7, depthWrite: false,
   });
-  lighting.register(mat, { reflect: 0.6 });
+  lighting.register(mat, { reflect: 0.25 });
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
@@ -163,13 +186,31 @@ function buildRiver(lighting) {
   return { mesh, mat };
 }
 
+function labelTexture(...lines) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.font = 'bold 50px monospace';
+  lines.forEach((l, i) => g.fillText(l, 6, 50 + i * 56));
+  return new THREE.CanvasTexture(c);
+}
+
 // ---------- dunia ----------
 export function createWorld(scene, lighting) {
   const terrain = buildTerrain(lighting);
-  scene.add(terrain);
-  const solid = terrain.material;
-  const radar = new THREE.MeshLambertMaterial({ color: 0xb4baba });
-  const setRadar = (on) => { terrain.material = on ? radar : solid; apron.visible = !on; };
+  const outdoor = new THREE.Group();          // semua yang tidak perlu digambar saat di ruang rapat / HUD
+  scene.add(outdoor);
+  outdoor.add(terrain.group);
+  const solid = terrain.mat;
+  const radar = new THREE.MeshLambertMaterial({ color: 0x59646a });
+  const vegetation = createVegetation(outdoor, heightAt, floorCenter);
+  let radarOn = false;
+  const setRadar = (on) => {
+    if (on === radarOn) return;
+    radarOn = on;
+    terrain.group.children.forEach((m) => { m.material = on ? radar : solid; });
+    apron.visible = vegetation.visible = scenery.visible = river.mesh.visible = !on;
+  };
   const apronGeo = new THREE.PlaneGeometry(16000, 16000, 1, 1).rotateX(-Math.PI / 2);
   apronGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Array(4).fill([0.70, 0.57, 0.37]).flat(), 3));
   const uv = apronGeo.attributes.uv;
@@ -177,13 +218,13 @@ export function createWorld(scene, lighting) {
   const apron = new THREE.Mesh(apronGeo, solid);
   apron.position.y = -1.5;
   apron.receiveShadow = true;
-  scene.add(apron);
-  const grid = new THREE.Mesh(terrain.geometry, new THREE.MeshBasicMaterial({ color: 0x9fb4b0, wireframe: true, transparent: true, opacity: 0.07 }));
+  outdoor.add(apron);
+  const grid = new THREE.Mesh(terrain.geo, new THREE.MeshBasicMaterial({ color: 0x9fb4b0, wireframe: true, transparent: true, opacity: 0.018 }));
   grid.visible = false;
   scene.add(grid);
 
   const river = buildRiver(lighting);
-  scene.add(river.mesh);
+  outdoor.add(river.mesh);
 
   // jet placeholder (dipakai sampai model asli selesai dimuat, atau bila gagal dimuat)
   const jetParts = buildJet(lighting);
@@ -219,6 +260,9 @@ export function createWorld(scene, lighting) {
   icon.scale.setScalar(1.8); fin.scale.setScalar(1.8);
   marker.add(icon, fin, box);
   route.add(marker);
+  const label = new THREE.Sprite(new THREE.SpriteMaterial(flat(0x00e5ff, { map: labelTexture('F-18', 'SINGLE') })));
+  label.scale.set(34, 17, 1); label.position.set(-30, 0, 26); label.renderOrder = 7;
+  marker.add(label);
   scene.add(route);
   route.userData.update = (time, camera) => {
     if (!route.visible) return;
@@ -237,7 +281,9 @@ export function createWorld(scene, lighting) {
   // efek ledakan di titik target
   const explosion = createExplosion(scene, TARGET);
   const diorama = createDiorama(scene);
-  createScenery(scene);
+  const scenery = createScenery(outdoor);
+  const canopyDust = createCanopyDust(jet);
+  const clouds = createClouds(scene, flightAt, 35, 42);
   const downdraft = createDowndraft(scene, flightAt, heightAt);
 
   const target = new THREE.Group();
@@ -295,6 +341,7 @@ export function createWorld(scene, lighting) {
 
   // ---------- kendali rig jet ----------
   let jetRig = null;
+  const helpers = [];                                // SkeletonHelper jet, pilot, selang, dan peserta briefing
   const controls = { auto: true, skeleton: false, roll: 0, pitch: 0, yaw: 0, flaps: 0, brake: 0, steer: 0, spin: 0, gear: 0 };
   const _dq = new THREE.Quaternion();
   function updateRig(time, shot) {
@@ -311,7 +358,7 @@ export function createWorld(scene, lighting) {
     }
     jetRig.setGear(controls.gear);
     jetRig.pose({ ...controls, roll, pitch, yaw, spin: controls.spin * time });
-    jetRig.helper.visible = controls.skeleton;
+    helpers.forEach((h) => { h.visible = controls.skeleton; });
   }
 
   function updateJet(time, shot) {
@@ -350,7 +397,7 @@ export function createWorld(scene, lighting) {
   }
 
   // ---------- aset eksternal (dimuat asinkron) ----------
-  const transparents = [jetParts.canopy, river.mesh, explosion.object];
+  const transparents = [jetParts.canopy, river.mesh, explosion.object, clouds.object, canopyDust.object, vegetation];   // semak ikut disembunyikan: terlalu kecil untuk peta DOF
   const assets = createAssets(scene, { jet }, transparents);
   const ready = Promise.allSettled([
     assets.loadJet(jet, jetParts.group).then(({ rig }) => {
@@ -359,9 +406,24 @@ export function createWorld(scene, lighting) {
       jetParts.canopyPivot.visible = false;          // kanopi placeholder diganti kanopi asli
       scene.add(rig.helper);
       transparents.push(rig.helper);                 // tidak ikut pass depth DOF
+      helpers.push(rig.helper);
     }).catch((e) => { console.error('[assets] jet/pilot gagal dimuat, memakai placeholder:', e); }),
     assets.loadRoom().catch((e) => { console.error('[assets] ruang rapat gagal dimuat:', e); }),
-  ]);
+  ]).then((r) => {
+    for (const root of assets.skeletons.filter(Boolean)) {
+      const h = new THREE.SkeletonHelper(root);
+      h.visible = false; h.material.depthTest = false;
+      scene.add(h); helpers.push(h); transparents.push(h);
+    }
+    return r;
+  });
+
+  /** Gambar hanya lokasi yang sedang disorot kamera. */
+  function setLocation(indoor, diorama) {
+    jet.visible = !indoor && !diorama;
+    outdoor.visible = jet.visible && !clouds.object.visible;     // lapisan awan menutup daratan
+    if (assets.room) assets.room.visible = indoor;
+  }
 
   return {
     jet,
@@ -372,7 +434,11 @@ export function createWorld(scene, lighting) {
     toggleCanopy,
     get canopyOpen() { return canopyOpen; },
     jetFrame,
-    terrain,
+    terrain: terrain.group,
+    clouds,
+    vegetation,
+    canopyDust,
+    setLocation,
     path,
     route,
     grid,
