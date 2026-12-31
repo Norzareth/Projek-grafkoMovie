@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { heightAt, floorCenter, colorAt, riverX, SAND } from './terrainMath.js';
 import { createAssets } from './assets.js';
 import { createExplosion } from '../fx/explosion.js';
-import { TARGET } from '../data/layout.js';
+import { TARGET, PEOPLE, roomPos } from '../data/layout.js';
 import { createDiorama } from './diorama.js';
 import { createBombs, HIT } from '../fx/bombs.js';
 import { createVapor } from '../fx/vapor.js';
-import { createScenery } from './scenery.js';
+import { createScenery, rangeHeight } from './scenery.js';
 import { createDowndraft } from '../fx/downdraft.js';
 import { createClouds } from './clouds.js';
 import { createCanopyDust } from '../fx/canopyDust.js';
@@ -14,39 +14,34 @@ import { createVegetation, groundTexture } from './vegetation.js';
 
 // ===================== PENGATURAN =====================
 // Baris/kolom mesh terrain: [dari, sampai, jarak]. Rapat di lembah, renggang di kejauhan.
-const ROWS = [[-4300, -2800, 50], [-2800, 1000, 9.5], [1000, 2800, 90]];      // sepanjang z
+const ROWS = [[-7200, -5800, 50], [-5800, 580, 9.5], [580, 2800, 90]];      // sepanjang z
 const COLS = [[-2800, -700, 35], [-700, 700, 10], [700, 2800, 35]];           // jarak dari dasar lembah
 const CHUNK = 30;           // sisi petak terrain dalam kotak grid (untuk culling)
 const DETAIL = 90;          // ukuran ubin tekstur bintik tanah (unit)
-const FLIGHT_ALT = 240;     // tinggi jet di atas dasar ngarai
-const JET_SPEED = 140;      // unit/detik
-const PATH_Z_START = -3600;
-const PATH_Z_END = 3600;
 const WATER_Y = 2.2;
 // [detik, z, tinggi, roll (derajat), geser samping]
-// Tiap baris = satu rangkaian adegan. Jet boleh melompat di antara baris karena selalu tepat di potongan shot.
+// Satu jalur tanpa putus dari awal sampai akhir: potongan film hanya berganti kamera, jet tidak pernah meloncat.
 // roll +: miring kanan (sayap kanan turun), 180: terbalik. Sudut mengikuti video referensi.
 const FLIGHT = [
   // 0:00 lembah, miring 90 derajat di 0:06, lalu naik di atas pegunungan (0:33)
-  [[0,-2700,220,0,0],[5.9,-2330,212,70,0],[6.6,-2270,210,88,0],[10.4,-1930,200,84,0],[10.9,-1880,200,20,0],[12.2,-1770,198,4,0],[22.4,-1120,185,14,0],[24.75,-900,180,-6,0],[29.5,-520,330,0,0],[33.2,-240,560,0,0],[34.2,-170,590,-6,0],[35.07,-110,610,-24,0]],
-  // 0:35 di atas awan
-  [[35.07,-2300,1000,-4,0],[38.5,-1750,1012,5,0],[42.4,-1140,1000,-3,0]],
-  // 0:42 menyusuri lembah: miring kanan 85, membalik ke kiri di 0:54, lalu meliuk
-  [[42.4,-2600,175,0,0],[46.8,-2220,165,3,0],[48.8,-2050,160,12,0],[49.6,-1980,158,18,0],[50.6,-1890,155,34,0],[51.6,-1800,152,52,0],[52.4,-1730,150,84,4],[54.15,-1560,150,80,4],[54.45,-1532,150,8,0],[54.8,-1500,150,-76,-4],[56.4,-1350,152,-70,-4],[56.9,-1300,153,-20,0],[57.4,-1255,155,8,0],[57.6,-1236,155,48,0],[59.3,-1080,158,58,4],[60.0,-1015,160,-30,0],[60.55,-965,160,-22,0],[61.07,-915,150,62,0],[61.5,-870,140,80,0],[62.0,-820,145,24,0],[62.4,-780,156,74,0],[63.0,-715,172,40,0],[63.3,-682,178,2,0],[63.6,-648,182,-36,0],[64.0,-602,184,-66,0],[64.32,-565,185,-78,0],[66.57,-300,190,0,0]],
-  // 1:06 melewati bukit terakhir
-  [[66.57,120,300,12,0],[67.9,290,225,0,0],[69.23,440,170,0,0]],
-  // 1:09 terbang rendah di gurun, lalu menanjak (1:15)
-  [[69.23,1010,19,2,0],[71.2,1230,19,0,0],[71.9,1310,32,0,0],[74.4,1500,22,0,0],[75.3,1570,24,0,0],[76.0,1625,42,0,0],[76.7,1685,95,0,0],[77.48,1745,165,0,0]],
+  [0,-5710,220,0,0],[5.9,-5340,212,70,0],[6.6,-5280,210,88,0],[10.4,-4940,200,84,0],[10.9,-4890,200,20,0],[12.2,-4780,198,4,0],[22.4,-4130,185,14,0],[24.75,-3910,180,-6,0],[29.5,-3530,330,0,0],[33.2,-3250,560,0,0],[34.2,-3180,590,-6,0],[35.07,-3120,610,-24,0],
+  // 0:35 di atas awan, lalu turun kembali ke lembah saat layar menampilkan radar dan ruang rapat
+  [36.2,-3012,636,-4,0],[38.5,-2790,630,5,0],[40.5,-2595,560,0,0],[42.4,-2400,470,-3,0],[44.6,-2165,300,0,0],[46,-2002,190,2,0],
+  // 0:46 menyusuri lembah: miring kanan 85, membalik ke kiri di 0:54, lalu meliuk
+  [46.8,-1920,165,3,0],[48.8,-1750,160,12,0],[49.6,-1680,158,18,0],[50.6,-1590,155,34,0],[51.6,-1500,152,52,0],[52.4,-1430,150,84,4],[54.15,-1260,150,80,4],[54.45,-1232,150,8,0],[54.8,-1200,150,-76,-4],[56.4,-1050,152,-70,-4],[56.9,-1000,153,-20,0],[57.4,-955,155,8,0],[57.6,-936,155,48,0],[59.3,-780,158,58,4],[60.0,-715,160,-30,0],[60.55,-665,160,-22,0],[61.07,-615,150,62,0],[61.5,-570,140,80,0],[62.0,-520,145,24,0],[62.4,-480,156,74,0],[63.0,-415,172,40,0],[63.3,-382,178,2,0],[63.6,-348,182,-36,0],[64.0,-302,184,-66,0],[64.32,-265,187,-78,0],
+  // 1:06 melewati bukit terakhir, lalu turun ke gurun
+  [64.9,-190,208,-30,0],[65.6,-87,248,0,0],[66.57,60,285,12,0],[67.9,262,180,0,0],[68.6,382,108,0,0],[69.23,492,44,2,0],[69.8,582,23,0,0],[70.4,672,19,0,0],
+  // 1:11 terbang rendah di gurun, lalu menanjak (1:15)
+  [71.2,785,19,0,0],[71.9,877,32,0,0],[74.4,1192,22,0,0],[75.3,1298,24,0,0],[76.0,1368,42,0,0],[76.7,1422,95,0,0],
   // 1:17 menanjak, miring, lalu terbalik melewati puncak (1:24)
-  [[77.48,1745,165,34,0],[78.2,1795,245,14,0],[78.9,1840,325,4,0],[80.3,1905,440,0,0],[81.57,1965,540,-38,0],[82.7,2020,610,-78,0],[83.3,2048,634,-114,0],[83.9,2076,650,-166,0],[84.3,2095,655,-180,0],[84.98,2128,652,-180,0]],
-  // 1:25 menukik ke target, melepas bom (1:36), menarik naik (1:38)
-  [[84.98,1851,640,0,0],[86.15,1931,560,0,0],[87.15,1987,505,-58,0],[87.95,2032,465,-92,0],[88.1,2040,457,-68,0],[88.7,2070,430,-8,0],[89.9,2128,360,2,0],[93.6,2267,240,0,0],[96.4,2368,170,0,0],[97.9,2440,135,0,0],[98.45,2475,128,0,0],[99.1,2512,165,0,0],[100.57,2575,320,0,0]],
+  [77.48,1468,165,34,0],[78.2,1518,245,14,0],[78.9,1563,325,4,0],[80.3,1628,440,0,0],[81.57,1688,540,-38,0],[82.7,1743,610,-78,0],[83.3,1771,634,-114,0],[83.9,1799,650,-166,0],[84.3,1818,653,-180,0],[84.98,1853,640,-352,0],
+  // 1:25 satu putaran selesai (-360 = tegak), menukik ke target, melepas bom (1:36), menarik naik (1:38)
+  [85.2,1867,626,-360,0],[86.15,1931,560,-360,0],[87.15,1987,505,-418,0],[87.95,2032,465,-452,0],[88.1,2040,457,-428,0],[88.7,2070,430,-368,0],[89.9,2128,360,-358,0],[93.6,2267,240,-360,0],[96.4,2368,170,-360,0],[97.9,2440,135,-360,0],[98.45,2475,128,-360,0],[99.1,2512,165,-360,0],
   // 1:40 menanjak tajam menjauhi target
-  [[100.57,2575,320,0,0],[103.9,2800,520,0,0],[105.5,2950,640,0,0],[107.4,3070,682,0,0],[108.6,3150,708,0,0],[110,3225,810,2,0],[113,3400,1190,0,0],[118,3700,1750,0,0]],
+  [100.57,2575,320,-360,0],[103.9,2800,520,-360,0],[105.5,2950,640,-360,0],[107.4,3070,682,-360,0],[108.6,3150,708,-360,0],[110,3225,810,-358,0],[113,3400,1190,-360,0],[118,3700,1750,-360,0],
 ];
-const segmentAt = (t) => FLIGHT.find((s) => t < s[s.length - 1][0]) || FLIGHT[FLIGHT.length - 1];
 function flightAt(t) {
-  const seg = segmentAt(t);
+  const seg = FLIGHT;
   let i = 0;
   while (i < seg.length - 2 && t > seg[i + 1][0]) i++;
   const p0 = seg[Math.max(i - 1, 0)], p1 = seg[i], p2 = seg[i + 1], p3 = seg[Math.min(i + 2, seg.length - 1)];
@@ -57,10 +52,10 @@ function flightAt(t) {
       : (2*u3-3*u2+1)*p1[k] + (u3-2*u2+u)*m1 + (-2*u3+3*u2)*p2[k] + (u3-u2)*m2;
   });
   const [z, alt, roll, side] = v;
-  return { pos: new THREE.Vector3(THREE.MathUtils.lerp(floorCenter(z), TARGET[0], THREE.MathUtils.smoothstep(z, 1000, 1600)) + side, alt, z), roll };
+  return { pos: new THREE.Vector3(THREE.MathUtils.lerp(floorCenter(z), TARGET[0], THREE.MathUtils.smoothstep(z, 500, 1200)) + side, alt, z), roll };
 }
 const WATER_HALF_WIDTH = 9;
-const RIVER_END = 350;
+const RIVER_END = 290;
 // =======================================================
 
 // ---------- jet placeholder (hidung = +Z) ----------
@@ -199,7 +194,7 @@ function buildTerrain(lighting) {
 // ---------- sungai: pita transparan di dasar ngarai ----------
 function buildRiver(lighting) {
   const zs = [];
-  for (let z = -2800; z <= RIVER_END; z += 20) zs.push(z);
+  for (let z = -5800; z <= RIVER_END; z += 20) zs.push(z);
 
   const positions = [];
   const uvs = [];
@@ -243,17 +238,17 @@ export function createWorld(scene, lighting) {
   outdoor.add(terrain.group);
   const solid = terrain.mat;
   const vegetation = createVegetation(outdoor, terrain.surfaceAt, floorCenter);
-  const apronGeo = new THREE.PlaneGeometry(16000, 16000, 1, 1).rotateX(-Math.PI / 2);
+  const apronGeo = new THREE.PlaneGeometry(20000, 20000, 1, 1).rotateX(-Math.PI / 2);
   apronGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Array(4).fill(SAND).flat(), 3));
   const uv = apronGeo.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 16000 / DETAIL, uv.getY(i) * 16000 / DETAIL);
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 20000 / DETAIL, uv.getY(i) * 20000 / DETAIL);
   // gurun luas ada di bawah terrain: polygonOffset mencegah keduanya berebut tampil (z-fighting) dari ketinggian
   const apronMat = solid.clone();
   apronMat.onBeforeCompile = solid.onBeforeCompile;
   Object.assign(apronMat, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 24 });
   lighting.register(apronMat);
   const apron = new THREE.Mesh(apronGeo, apronMat);
-  apron.position.y = -1.5;
+  apron.position.set(0, -1.5, -1500);
   apron.receiveShadow = true;
   outdoor.add(apron);
 
@@ -267,15 +262,6 @@ export function createWorld(scene, lighting) {
   jet.add(jetParts.canopyPivot);
   scene.add(jet);
   lighting.addJetLights(jet);
-
-  // jalur jet mengikuti dasar ngarai
-  const pts = [];
-  for (let z = PATH_Z_START; z <= PATH_Z_END; z += 200) {
-    const x = floorCenter(z) + Math.sin(z * 0.004) * 20;
-    pts.push(new THREE.Vector3(x, heightAt(x, z) + FLIGHT_ALT, z));
-  }
-  const path = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-  const pathLength = path.getLength();
 
   // efek ledakan di titik target
   const explosion = createExplosion(scene, TARGET);
@@ -310,8 +296,6 @@ export function createWorld(scene, lighting) {
   const vapor = createVapor(scene, stateAt);
 
   // ---------- gerak jet: fungsi murni dari waktu (aman untuk scrub) ----------
-  // Tiap shot memulai jet di posisi jalur berbeda supaya tidak pernah "loop" di tengah shot.
-  const adv = JET_SPEED / pathLength;
   const _obj = new THREE.Object3D();
   const _p = new THREE.Vector3();
   const _q = new THREE.Vector3();
@@ -324,7 +308,7 @@ export function createWorld(scene, lighting) {
     const t = Math.max(0, time);
     const now = flightAt(t);
     const next = flightAt(t + 0.08).pos;
-    if (next.distanceToSquared(now.pos) < 0.01 || segmentAt(t) !== segmentAt(t + 0.08)) next.copy(now.pos).multiplyScalar(2).sub(flightAt(t - 0.08).pos);
+    if (next.distanceToSquared(now.pos) < 0.01) next.copy(now.pos).multiplyScalar(2).sub(flightAt(t - 0.08).pos);
     _obj.position.copy(now.pos);
     _obj.up.set(0, 1, 0);
     const aim = THREE.MathUtils.smoothstep(t, 89.2, 89.9) * (1 - THREE.MathUtils.smoothstep(t, 96.6, 97.6));
@@ -397,6 +381,16 @@ export function createWorld(scene, lighting) {
     return { matrix: _m.clone(), quat: st.yawQuat };
   }
 
+  // ---------- benda padat untuk collision kamera (bounding box) ----------
+  const box = (a, b) => new THREE.Box3(new THREE.Vector3(...a), new THREE.Vector3(...b));
+  const ROOM_BOX = box(roomPos(13.1, 0.25, -19.6), roomPos(23.6, 3.3, -9.9));          // ruang rapat: kamera ditahan di DALAM kotak ini
+  bunker.updateWorldMatrix(true, false);
+  const solids = [
+    { box: new THREE.Box3().setFromObject(bunker), until: HIT },                       // bangunan sasaran, hilang setelah ledakan
+    { box: box(roomPos(17.95, 0, -17), roomPos(19, 0.85, -11.5)) },                    // meja
+    ...PEOPLE.map((p) => ({ box: box(roomPos(p.x - 0.35, 0, p.z - 0.35), roomPos(p.x + 0.35, 1.6, p.z + 0.35)) })),
+  ];
+
   // ---------- aset eksternal (dimuat asinkron) ----------
   const transparents = [jetParts.canopy, river.mesh, ...explosion.objects, clouds.object, canopyDust.object, vegetation, vapor.object];   // semak ikut disembunyikan: terlalu kecil untuk peta DOF
   const assets = createAssets(scene, { jet }, transparents);
@@ -442,12 +436,13 @@ export function createWorld(scene, lighting) {
     canopyDust,
     vapor,
     setLocation,
-    path,
     explosion,
     flight: stateAt,
     diorama,
     downdraft,
-    groundY: heightAt,
+    groundY: (x, z) => Math.max(heightAt(x, z), rangeHeight(x, z)),
+    solids,
+    ROOM_BOX,
     assets,
     ready,
     // objek transparan (disembunyikan saat pass depth DOF)

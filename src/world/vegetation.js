@@ -39,7 +39,7 @@ export function createVegetation(parent, heightAt, floorCenter) {
   const dummy = new THREE.Object3D(), col = new THREE.Color();
   const PER = 700;
   let n = 0;
-  for (let z0 = -2700; z0 < 500; z0 += 400) {              // petak sepanjang ngarai
+  for (let z0 = -5700; z0 < 200; z0 += 400) {              // petak sepanjang ngarai
     const m = new THREE.InstancedMesh(geo, mat, PER);
     for (let i = 0; i < PER; i++, n++) {
       const z = z0 + rnd(n, 1) * 400;

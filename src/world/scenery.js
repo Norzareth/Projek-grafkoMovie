@@ -16,8 +16,16 @@ export function createScenery(parent) {
     m.rotation.y = yaw;
     scene.add(m);
   };
-  for (let i = 0; i < 90; i++) strip((rnd(i, 5) - 0.5) * 1500, 1000 + rnd(i, 6) * 2300, 1.5 + rnd(i, 7) * 3, 60 + rnd(i, 8) * 420, (rnd(i, 9) - 0.5) * 1.2);
+  for (let i = 0; i < 90; i++) strip((rnd(i, 5) - 0.5) * 1500, 560 + rnd(i, 6) * 2740, 1.5 + rnd(i, 7) * 3, 60 + rnd(i, 8) * 420, (rnd(i, 9) - 0.5) * 1.2);
   return scene;
+}
+
+/** Tinggi pegunungan cakrawala di (x, z). Dipakai juga untuk collision kamera. */
+export function rangeHeight(x, z) {
+  const f = (Math.hypot(x, z - 2300) - 3300) / 1700;
+  if (f <= 0 || f > 1 || (Math.abs(x) < 3000 && z < 580)) return 0;
+  const n = ridged(x * 0.0013 + 9, z * 0.0013 + 4, 5);
+  return Math.sin(Math.min(1, f * 1.25) * Math.PI * 0.62) * (60 + 330 * n * n);
 }
 
 /** Deretan pegunungan rendah di cakrawala, mengelilingi gurun. */
@@ -26,14 +34,14 @@ function createRange() {
   for (let i = 0; i <= A; i++) for (let j = 0; j <= R; j++) {
     const a = (i / A) * Math.PI * 2, f = j / R, r = 3300 + f * 1700;
     const x = Math.cos(a) * r, z = 2300 + Math.sin(a) * r;
-    const n = ridged(x * 0.0013 + 9, z * 0.0013 + 4, 5), h = Math.sin(Math.min(1, f * 1.25) * Math.PI * 0.62) * (60 + 330 * n * n);
+    const h = rangeHeight(x, z);
     P.push(x, j === 0 ? -12 : h, z);
     const c = 0.75 + 0.5 * ridged(x * 0.006, z * 0.006, 2);
     C.push(0.2 * c, 0.155 * c, 0.1 * c);
     if (i < A && j < R) { const k = i * (R + 1) + j, m = k + R + 1; idx.push(k, k + 1, m, m, k + 1, m + 1); }
   }
   // bagian yang berada di atas terrain lembah dibuang
-  const inside = (k) => Math.abs(P[k * 3]) < 3000 && P[k * 3 + 2] < 950;
+  const inside = (k) => Math.abs(P[k * 3]) < 3000 && P[k * 3 + 2] < 580;
   for (let i = idx.length - 3; i >= 0; i -= 3) if (inside(idx[i]) || inside(idx[i + 1]) || inside(idx[i + 2])) idx.splice(i, 3);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));

@@ -2,14 +2,16 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const D2R = Math.PI / 180;
+export const INDOOR_X = -8000;      // ruang rapat berada di x = -9000
 const MIN_CLEARANCE = 4;     // jarak minimum kamera dari permukaan tanah
+const WALL_MARGIN = 0.15;    // jarak kamera dari bounding box benda padat
 const JET_RADIUS = 10;        // bola collision di sekitar badan jet
 
 // ------------------------------------------------------------------
-//  COLLISION: kamera tidak boleh menembus tanah, dinding ngarai, atau badan jet
+//  COLLISION: kamera tidak boleh menembus tanah, gunung, badan jet, bangunan, orang, meja, atau dinding ruang rapat
 // ------------------------------------------------------------------
 export class CollisionSolver {
-  constructor(world) { this.world = world; }
+  constructor(world) { this.world = world; this._box = new THREE.Box3(); }
 
   /**
    * Mengubah `pos` (Vector3, dimodifikasi langsung) bila menabrak sesuatu.
@@ -55,6 +57,30 @@ export class CollisionSolver {
       }
     }
     return hit;
+  }
+
+  /** Bounding box (Box3): di ruang rapat kamera ditahan di dalam kotak ruangan; dari benda padat kamera didorong keluar. */
+  resolveBoxes(pos, indoor, time) {
+    let hit = false;
+    if (indoor && !this.world.ROOM_BOX.containsPoint(pos)) { this.world.ROOM_BOX.clampPoint(pos, pos); hit = true; }
+    for (const { box, until = Infinity } of this.world.solids) {
+      if (time >= until) continue;
+      const b = this._box.copy(box).expandByScalar(WALL_MARGIN);
+      if (!b.containsPoint(pos)) continue;
+      // keluar lewat sisi terdekat (tidak lewat bawah, karena di sana ada lantai)
+      const out = [['x', b.min.x], ['x', b.max.x], ['z', b.min.z], ['z', b.max.z], ['y', b.max.y]];
+      const [axis, side] = out.reduce((p, q) => (Math.abs(q[1] - pos[q[0]]) < Math.abs(p[1] - pos[p[0]]) ? q : p));
+      pos[axis] = side;
+      hit = true;
+    }
+    return hit;
+  }
+
+  /** Collision untuk kamera yang digerakkan pengguna (orbit, fly, free). */
+  resolveManual(pos, anchor, time) {
+    const indoor = pos.x < INDOOR_X;
+    const hit = indoor ? false : this.resolve(pos, anchor, 'full');
+    return this.resolveBoxes(pos, indoor, time) || hit;
   }
 }
 
@@ -108,7 +134,7 @@ export class FlyCamera {
         return;
       }
       const factor = e.deltaY < 0 ? 1.2 : 1 / 1.2;
-      this.speed = THREE.MathUtils.clamp(this.speed * factor, 5, 2000);
+      this.speed = THREE.MathUtils.clamp(this.speed * factor, 1, 2000);
     }, { passive: false });
   }
 
@@ -118,6 +144,7 @@ export class FlyCamera {
     const e = new THREE.Euler().setFromQuaternion(cam.quaternion, 'YXZ');
     this.yaw = e.y; this.pitch = e.x; this.roll = e.z;
     this.fov = cam.fov;
+    this.speed = cam.position.x < INDOOR_X ? 3 : 160;          // ruang rapat hanya 11 x 10 m
     this.keys.clear();
     this.enabled = true;
   }
@@ -209,7 +236,8 @@ export class CameraRig {
     this.camera.near = 0.5;
     this.camera.updateProjectionMatrix();
 
-    if (m === 'orbit') {
+    // radar dan layar HUD bukan tempat di dunia: kamera bebas dimulai di belakang jet
+    if (m === 'orbit' || (m === 'fly' && this._offWorld)) {
       const target = jet.position.clone();
       target.y += 1.5;
       const off = new THREE.Vector3(10, 7, -32).applyQuaternion(jet.quaternion);
@@ -217,6 +245,8 @@ export class CameraRig {
       this.camera.fov = 38;
       this.camera.updateProjectionMatrix();
       this.orbit.target.copy(target);
+      this.camera.lookAt(target);
+      if (m === 'fly') { this.fly.enable(); return; }
       this.orbit.enabled = true;
       this._lastJet.copy(jet.position);
       this.orbit.update();
@@ -247,6 +277,7 @@ export class CameraRig {
     const ev = this.director.evaluate(time);
 
     if (this.mode === 'directed') {
+      this._offWorld = !!(ev.shot.diorama || ev.shot.overlay);
       this._applyDirected(ev, time);
       this.aspect = ev.shot.aspect;
     } else if (this.mode === 'orbit') {
@@ -256,16 +287,16 @@ export class CameraRig {
       this.orbit.target.add(d);
       this._lastJet.copy(jet.position);
       this.orbit.update();
-      this.collided = this.collisionEnabled ? this.solver.resolve(cam.position, this.orbit.target, 'full') : false;
+      this.collided = this.collisionEnabled ? this.solver.resolveManual(cam.position, this.orbit.target, time) : false;
       this.lastTargetWorld.copy(this.orbit.target);
     } else if (this.mode === 'fly') {
       this.fly.update(dt);
-      this.collided = false;
+      this.collided = this.collisionEnabled ? this.solver.resolveManual(cam.position, null, time) : false;
       cam.getWorldDirection(this._tmp);
       this.lastTargetWorld.copy(cam.position).addScaledVector(this._tmp, 60);
     } else if (this.mode === 'free') {
       this.orbit.update();
-      this.collided = false;
+      this.collided = this.collisionEnabled ? this.solver.resolveManual(cam.position, null, time) : false;
       this.lastTargetWorld.copy(this.orbit.target);
     }
 

@@ -52,7 +52,7 @@ export function createDowndraft(scene, flightAt, heightAt) {
       s.visible = false;
       if (hidden || born < 0 || age > LIFE) return;
       const p = flightAt(born).pos;
-      if (p.z < 950 || p.distanceTo(flightAt(time).pos) > 600) return;   // hanya gurun, bukan adegan lain
+      if (p.z < 480 || p.distanceTo(flightAt(time).pos) > 600) return;   // hanya gurun, bukan adegan lain
       const climb = Math.max(0, flightAt(born + 0.3).pos.y - p.y) / 0.3;  // menanjak = semburan lebih kuat
       const power = THREE.MathUtils.clamp((230 - p.y) / 140, 0, 1) * (1 + Math.min(climb / 60, 1));
       if (power <= 0.05) return;

@@ -1,10 +1,11 @@
 import './style.css';
 import { blackoutAt, createBlackout } from './fx/blackout.js';
 import { TARGET, PEOPLE } from './data/layout.js';
+import { HIT } from './fx/bombs.js';
 import * as THREE from 'three';
 import { shots } from './data/shots.js';
 import { Director } from './core/director.js';
-import { CameraRig } from './core/cameraRig.js';
+import { CameraRig, INDOOR_X } from './core/cameraRig.js';
 import { PostFX } from './core/postfx.js';
 import { createLighting } from './world/lighting.js';
 import { createWorld } from './world/world.js';
@@ -36,7 +37,7 @@ lighting.setPreset(shots[0].lighting || 'golden', true);
 let time = 0;
 let playing = false;
 let currentAspect = 2.39;
-let lastShot = -1;
+let lastShot = -1, lastMode = 'directed';
 
 // DOF default saat kamera manual (orbit/fly/free): fokus ke jet
 const MANUAL_DOF = { focus: 'jet', aperture: 0.0004, maxblur: 0.006 };
@@ -193,9 +194,10 @@ function frame() {
     if (info.aspect !== currentAspect) { currentAspect = info.aspect; resize(); }
 
     // ganti shot -> ganti preset lighting (tema) + efek cut
-    const cut = info.ev.index !== lastShot;
+    const cut = info.ev.index !== lastShot || rig.mode !== lastMode;
     if (cut) {
       lastShot = info.ev.index;
+      lastMode = rig.mode;
       if (rig.mode === 'directed') {
         if (lighting.auto) lighting.setPreset(info.ev.shot.lighting || 'golden', true);
         postfx.cut();
@@ -203,13 +205,14 @@ function frame() {
     }
 
     // elemen khusus shot: garis rute (peta), ledakan, overlay HUD
+    // kamera manual (orbit/fly/free) melihat dunia apa adanya: tanpa radar, HUD, atau trik khusus shot
     const directed = rig.mode === 'directed';
-    const shot = info.ev.shot;
-    world.diorama.object.visible = directed && !!shot.diorama;
+    const shot = directed ? info.ev.shot : NO_OVERLAY.shot;
+    world.diorama.object.visible = !!shot.diorama;
     if (shot.diorama) world.diorama.update(shot.diorama.scene, shot.diorama.from + (shot.diorama.to - shot.diorama.from) * (info.ev.local / shot.duration), camera);
     // Layar bidik = kamera di jet (eye) yang melihat ke target (look-at). FOV tetap selama satu lintasan, jadi target
     // membesar saat jet mendekat dan mengecil saat menjauh, murni karena proyeksi perspektif.
-    const pod = directed && shot.overlay?.type === 'mfd';
+    const pod = shot.overlay?.type === 'mfd';
     canvas.style.filter = pod ? 'grayscale(1) brightness(0.62) contrast(1.3)' : '';
     let sight = null;
     if (pod) {
@@ -226,33 +229,36 @@ function frame() {
       sight = { dist, height: eye.y - TARGET[1], miss };
     }
     const dizzy = directed ? blackoutAt(time) : 0;
-    const indoor = camera.position.x < -8000;
-    world.canopyDust.update(time, directed && !!shot.dust);
-    world.clouds.update(time, !indoor && !shot.diorama);
-    world.setLocation(indoor, directed && !!shot.diorama);
+    const indoor = camera.position.x < INDOOR_X;
+    // tema cahaya kamera manual mengikuti tempatnya, bukan potongan shot
+    if (!directed && lighting.auto && indoor !== (lighting.presetName === 'indoor')) lighting.setPreset(indoor ? 'indoor' : 'golden', true);
+    if (!directed && ['radar', 'tactical'].includes(lighting.presetName)) lighting.setPreset('golden', true);
+    world.canopyDust.update(time, !!shot.dust);
+    world.clouds.update(time, directed && !indoor && !shot.diorama);         // kubah awan menutup daratan, jadi khusus shot film
+    world.setLocation(indoor, !!shot.diorama);
     if (pod) world.jet.visible = false;             // kamera berada di dalam jet
     world.assets.animate(time, world.flight, indoor, dizzy);
-    world.assets.setGlassVisible(!directed || !shot.id.startsWith('hand'));
+    world.assets.setGlassVisible(!shot.id?.startsWith('hand'));
     blackout ??= createBlackout(document.getElementById('overlay'));
     blackout(time, shot.overlay?.type === 'time' ? 0 : dizzy, camera, canvas, pod);
     world.downdraft(time, indoor || shot.lighting === 'tactical' || !!shot.diorama, camera);
     world.vapor.update(time, !indoor && !shot.diorama && !shot.overlay);
-    world.explosion.update(directed && shot.fx && shot.fx.type === 'explosion' ? info.ev.local - shot.fx.at : -1);
+    world.explosion.update(indoor ? -1 : time - HIT);
     overlay.update(directed ? info.ev : NO_OVERLAY, sight);
 
-    lighting.setShadowRange((directed && shot.shadowRange) || (rig.jetDistance < 60 ? 160 : 700));
-    lighting.setSunAngle(directed ? shot.sunElev : null, directed ? shot.sunAzim : null);
+    lighting.setShadowRange(shot.shadowRange || (rig.jetDistance < 60 ? 160 : 700));
+    lighting.setSunAngle(shot.sunElev, shot.sunAzim);
     lighting.sun.shadow.autoUpdate = !indoor && !shot.diorama;
     lighting.update(dt, rig.focusPoint, camera);
 
     // depth of field: fokus ke jet (rack focus mengikuti jarak kamera ke jet)
-    const cfg = rig.mode === 'directed' ? info.ev.shot.dof : MANUAL_DOF;
+    const cfg = directed ? shot.dof : MANUAL_DOF;
     let dof = null;
     if (cfg) dof = { focus: cfg.focus === 'jet' ? rig.jetDistance : cfg.focus, aperture: cfg.aperture, maxblur: cfg.maxblur };
-    postfx.update(dt, time, { cur: lighting.cur, dof, speed: directed ? shot.speed : 0 });
+    postfx.update(dt, time, { cur: lighting.cur, dof, speed: shot.speed ?? 0 });
 
     // layar HUD penuh menutup canvas, jadi adegan 3D tidak perlu digambar
-    const covered = directed && (shot.overlay?.type === 'time' || shot.overlay?.type === 'gwarn');
+    const covered = shot.overlay?.type === 'time' || shot.overlay?.type === 'gwarn';
     if (!covered) postfx.render(dt);
     if (playing) adaptQuality(dt, cut);
     ui.refresh();
