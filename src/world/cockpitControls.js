@@ -34,7 +34,7 @@ export function createCockpitControls(holder, pilot, bones) {
   const [ua, fa, ha] = arms[0];
   const L = local(ua).distanceTo(local(fa)) + local(fa).distanceTo(local(ha));
   const shR = local(arms[0][0]), shL = local(arms[1][0]);      // pilot menghadap +Z, kanan = -X
-  const grip = V().set(0, shR.y - 0.55 * L, shR.z + 0.6 * L);  // selalu dalam jangkauan
+  const grip = V().set(0, shR.y - 0.55 * L, shR.z + 0.7 * L);  // dalam jangkauan, tetapi tidak menempel ke perut
   const throttle = V().set(shL.x + 0.12 * L, shL.y - 0.6 * L, shL.z + 0.55 * L);
 
   // Phong: highlight specular pada tuas terlihat saat di-close-up
@@ -85,7 +85,7 @@ export function createCockpitControls(holder, pilot, bones) {
       const pitchRate = THREE.MathUtils.clamp((b.pitch - a.pitch) / 0.3 / 0.5, -1, 1);
       const bank = Math.sin(now.roll * Math.PI / 180), climb = THREE.MathUtils.clamp(now.pitch / 0.6, -1, 1);
       // tarik = menanjak (ke arah pilot, -Z); ke samping = bank (kanan pilot = -X)
-      stick.rotation.set(-(0.25 * climb + 0.3 * pitchRate) + 0.02 * Math.sin(time * 5.3), 0,
+      stick.rotation.set(-(0.12 * climb + 0.12 * pitchRate) + 0.02 * Math.sin(time * 5.3), 0,
         0.22 * bank + 0.3 * rollRate + 0.02 * Math.sin(time * 4.1));
       power.rotation.x = 0.18 * climb + 0.06 * Math.sin(time * 0.8);
       arms.flat().forEach((bone, i) => bone.quaternion.copy(restQ[i]));
@@ -100,7 +100,7 @@ export function createCockpitControls(holder, pilot, bones) {
         const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(up, fwd), up, fwd)).multiply(inv);
         // pergelangan ditaruh supaya gagang tepat di lengkungan jari; saat hampir pingsan tangan melorot
         const goal = knob.addScaledVector(up, -0.06 * L * dizzy).sub(center.clone().multiply(hand.getWorldScale(V())).applyQuaternion(turn));
-        reach(arms[i], goal, V().set(s * 0.45, -1, -0.3).applyQuaternion(q));
+        reach(arms[i], goal, V().set(s, -0.7, -0.1).applyQuaternion(q));
         hand.quaternion.copy(hand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(turn));
         hand.updateWorldMatrix(false, true);
       });

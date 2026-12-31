@@ -221,7 +221,7 @@ export class CameraRig {
     this.focusPoint = new THREE.Vector3();
     this.jetDistance = 100;
     this.lastTargetWorld = new THREE.Vector3();
-    this._lastJet = new THREE.Vector3();
+    this._lastJet = null;
     this._tmp = new THREE.Vector3();
   }
 
@@ -248,7 +248,7 @@ export class CameraRig {
       this.camera.lookAt(target);
       if (m === 'fly') { this.fly.enable(); return; }
       this.orbit.enabled = true;
-      this._lastJet.copy(jet.position);
+      this._lastJet = null;
       this.orbit.update();
     } else if (m === 'free') {
       this.orbit.target.copy(this.lastTargetWorld);
@@ -282,10 +282,12 @@ export class CameraRig {
       this.aspect = ev.shot.aspect;
     } else if (this.mode === 'orbit') {
       // kamera ikut bergerak bersama jet, sementara user memutar/zoom dengan mouse
-      const d = this._tmp.copy(jet.position).sub(this._lastJet);
+      const follow = this.world.flight(time).follow;
+      this._lastJet ??= follow.clone();
+      const d = this._tmp.copy(follow).sub(this._lastJet);
       cam.position.add(d);
       this.orbit.target.add(d);
-      this._lastJet.copy(jet.position);
+      this._lastJet.copy(follow);
       this.orbit.update();
       this.collided = this.collisionEnabled ? this.solver.resolveManual(cam.position, this.orbit.target, time) : false;
       this.lastTargetWorld.copy(this.orbit.target);
@@ -300,7 +302,7 @@ export class CameraRig {
       this.lastTargetWorld.copy(this.orbit.target);
     }
 
-    // titik fokus untuk shadow & jarak ke jet untuk depth of field
+    // titik fokus untuk shadow
     this.jetDistance = cam.position.distanceTo(jet.position);
     if (this.jetDistance < 700) this.focusPoint.copy(jet.position);
     else {

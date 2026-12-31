@@ -1,7 +1,7 @@
 import GUI from 'lil-gui';
 
 /** Panel kontrol Kamera & Lighting (lil-gui). Dipakai untuk mendemonstrasikan setiap poin rubrik. */
-export function initPanel({ rig, lighting, postfx, world }) {
+export function initPanel({ rig, lighting, world }) {
   const gui = new GUI({ title: 'Kamera & Lighting', width: 270 });
   gui.close();
 
@@ -11,8 +11,6 @@ export function initPanel({ rig, lighting, postfx, world }) {
     collision: rig.collisionEnabled,
     shake: rig.shakeEnabled,
     autoOrbit: rig.orbit.autoRotate,
-    dof: postfx.dofEnabled,
-    postfx: postfx.enabled,
     preset: 'auto',
     view: lighting.view,
   };
@@ -39,9 +37,6 @@ export function initPanel({ rig, lighting, postfx, world }) {
   fc.add(p, 'shake').name('Handheld shake').onChange((v) => { rig.shakeEnabled = v; });
   fc.add(p, 'autoOrbit').name('Orbit auto-rotate (T)').listen().onChange((v) => { rig.orbit.autoRotate = v; });
   fc.add(rig.orbit, 'autoRotateSpeed', -10, 10, 0.1).name('Kecepatan orbit');
-  fc.add(p, 'dof').name('Depth of field').onChange((v) => { postfx.dofEnabled = v; });
-  fc.add(p, 'postfx').name('Bloom/grade/grain').onChange((v) => { postfx.enabled = v; });
-  fc.add(postfx, 'bloomScale', 0, 3, 0.05).name('Bloom');
 
   // ---------------- LIGHTING ----------------
   const fl = gui.addFolder('Lighting');

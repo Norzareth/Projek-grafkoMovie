@@ -28,19 +28,20 @@ const FLIGHT = [
   // 0:35 di atas awan, lalu turun kembali ke lembah saat layar menampilkan radar dan ruang rapat
   [36.2,-3012,636,-4,0],[38.5,-2790,630,5,0],[40.5,-2595,560,0,0],[42.4,-2400,470,-3,0],[44.6,-2165,300,0,0],[46,-2002,190,2,0],
   // 0:46 menyusuri lembah: miring kanan 85, membalik ke kiri di 0:54, lalu meliuk
-  [46.8,-1920,165,3,0],[48.8,-1750,160,12,0],[49.6,-1680,158,18,0],[50.6,-1590,155,34,0],[51.6,-1500,152,52,0],[52.4,-1430,150,84,4],[54.15,-1260,150,80,4],[54.45,-1232,150,8,0],[54.8,-1200,150,-76,-4],[56.4,-1050,152,-70,-4],[56.9,-1000,153,-20,0],[57.4,-955,155,8,0],[57.6,-936,155,48,0],[59.3,-780,158,58,4],[60.0,-715,160,-30,0],[60.55,-665,160,-22,0],[61.07,-615,150,62,0],[61.5,-570,140,80,0],[62.0,-520,145,24,0],[62.4,-480,156,74,0],[63.0,-415,172,40,0],[63.3,-382,178,2,0],[63.6,-348,182,-36,0],[64.0,-302,184,-66,0],[64.32,-265,187,-78,0],
+  [46.8,-1920,165,3,0],[48.8,-1750,160,12,0],[49.6,-1680,158,18,0],[50.6,-1590,155,34,0],[51.6,-1500,152,52,0],[52.4,-1430,150,84,4],[54.15,-1260,150,80,4],[54.45,-1232,150,8,0],[54.8,-1200,150,-76,-4],[56.4,-1050,152,-70,-4],[56.9,-1000,153,-20,0],[57.4,-955,155,8,0],[57.6,-936,155,48,0],[59.3,-780,158,58,4],[60.0,-715,160,-30,0],[60.55,-665,160,-22,0],[61.07,-615,150,62,0],[61.5,-570,140,80,0],[62.0,-520,145,82,0],[62.4,-480,156,74,0],[63.0,-415,172,40,0],[63.3,-382,178,2,0],[63.6,-348,182,-36,0],[64.0,-302,184,-66,0],[64.32,-265,187,-78,0],
   // 1:06 melewati bukit terakhir, lalu turun ke gurun
   [64.9,-190,208,-30,0],[65.6,-87,248,0,0],[66.57,60,285,12,0],[67.9,262,180,0,0],[68.6,382,108,0,0],[69.23,492,44,2,0],[69.8,582,23,0,0],[70.4,672,19,0,0],
   // 1:11 terbang rendah di gurun, lalu menanjak (1:15)
   [71.2,785,19,0,0],[71.9,877,32,0,0],[74.4,1192,22,0,0],[75.3,1298,24,0,0],[76.0,1368,42,0,0],[76.7,1422,95,0,0],
   // 1:17 menanjak, miring, lalu terbalik melewati puncak (1:24)
-  [77.48,1468,165,34,0],[78.2,1518,245,14,0],[78.9,1563,325,4,0],[80.3,1628,440,0,0],[81.57,1688,540,-38,0],[82.7,1743,610,-78,0],[83.3,1771,634,-114,0],[83.9,1799,650,-166,0],[84.3,1818,653,-180,0],[84.98,1853,640,-352,0],
-  // 1:25 satu putaran selesai (-360 = tegak), menukik ke target, melepas bom (1:36), menarik naik (1:38)
-  [85.2,1867,626,-360,0],[86.15,1931,560,-360,0],[87.15,1987,505,-418,0],[87.95,2032,465,-452,0],[88.1,2040,457,-428,0],[88.7,2070,430,-368,0],[89.9,2128,360,-358,0],[93.6,2267,240,-360,0],[96.4,2368,170,-360,0],[97.9,2440,135,-360,0],[98.45,2475,128,-360,0],[99.1,2512,165,-360,0],
+  [77.48,1468,165,34,0],[78.2,1518,245,14,0],[78.9,1563,325,4,0],[80.3,1628,440,0,0],[81.57,1688,540,-38,0],[82.7,1743,610,-78,0],[83.3,1771,634,-114,0],[83.9,1799,650,-166,0],[84.3,1818,653,-180,0],[84.98,1853,640,-180,0],
+  // 1:25 menukik dalam keadaan terbalik, 1:27 berguling balik sampai tegak (1:29) ke arah target, melepas bom (1:36), menarik naik (1:38)
+  [85.2,1867,626,-180,0],[86.15,1931,560,-180,0],[86.9,1973,519,-158,0],[87.15,1987,505,-144,0],[87.95,2032,465,-80,0],[88.1,2040,457,-66,0],[88.7,2070,430,-8,0],[89.9,2128,360,2,0],[93.6,2267,240,0,0],[96.4,2368,170,0,0],[97.9,2440,135,0,0],[98.45,2475,128,0,0],[99.1,2512,165,0,0],
   // 1:40 menanjak tajam menjauhi target
-  [100.57,2575,320,-360,0],[103.9,2800,520,-360,0],[105.5,2950,640,-360,0],[107.4,3070,682,-360,0],[108.6,3150,708,-360,0],[110,3225,810,-358,0],[113,3400,1190,-360,0],[118,3700,1750,-360,0],
+  [100.57,2575,320,0,0],[103.9,2800,520,0,0],[105.5,2950,640,0,0],[107.4,3070,682,0,0],[108.6,3150,708,0,0],[110,3225,810,2,0],[113,3400,1190,0,0],[118,3700,1750,0,0],
 ];
-function flightAt(t) {
+/** Titik kasar pada tabel (belum ada bobot dan inersia). */
+function keyAt(t) {
   const seg = FLIGHT;
   let i = 0;
   while (i < seg.length - 2 && t > seg[i + 1][0]) i++;
@@ -48,12 +49,49 @@ function flightAt(t) {
   const u = THREE.MathUtils.clamp((t - p1[0]) / (p2[0] - p1[0]), 0, 1);
   const v = [1, 2, 3, 4].map((k) => {
     const h = p2[0] - p1[0], m1 = (p2[k] - p0[k]) / Math.max(p2[0] - p0[0], 1e-6) * h, m2 = (p3[k] - p1[k]) / Math.max(p3[0] - p1[0], 1e-6) * h, u2 = u * u, u3 = u2 * u;
-    return k === 3 ? p1[k] + (p2[k] - p1[k]) * u2 * (3 - 2 * u)
-      : (2*u3-3*u2+1)*p1[k] + (u3-2*u2+u)*m1 + (-2*u3+3*u2)*p2[k] + (u3-u2)*m2;
+    return (2*u3-3*u2+1)*p1[k] + (u3-2*u2+u)*m1 + (-2*u3+3*u2)*p2[k] + (u3-u2)*m2;
   });
   const [z, alt, roll, side] = v;
-  return { pos: new THREE.Vector3(THREE.MathUtils.lerp(floorCenter(z), TARGET[0], THREE.MathUtils.smoothstep(z, 500, 1200)) + side, alt, z), roll };
+  return [THREE.MathUtils.lerp(floorCenter(z), TARGET[0], THREE.MathUtils.smoothstep(z, 500, 1200)) + side, alt, z, roll];
 }
+
+// ---------- jalur terbang dengan bobot ----------
+//  Jet tidak langsung patuh pada tabel: gulingan mengikuti pegas teredam (ada ayunan kecil di akhir), jet hanyut ke arah
+//  sayap yang turun, dan hidung mendahului arah gerak saat ditarik. Dihitung sekali di awal, jadi tetap fungsi waktu.
+const RATE = 120, G = 9.8;
+const FLOWN = (() => {
+  const end = FLIGHT[FLIGHT.length - 1][0], n = Math.round(end * RATE) + 1, dt = 1 / RATE;
+  const raw = Array.from({ length: n }, (_, i) => keyAt(i * dt));
+  // pegas teredam: percepatan = k * (tujuan - posisi) - c * kecepatan
+  const K = 90, DAMP = 13.5, AHEAD = Math.round(DAMP / K * RATE);           // tujuan diambil sedikit di depan supaya tidak terlambat
+  let roll = raw[0][3], rollV = 0, x = 0, v = 0;
+  for (let i = 0; i < n; i++) {
+    rollV += (K * (raw[Math.min(i + AHEAD, n - 1)][3] - roll) - DAMP * rollV) * dt; roll += rollV * dt;
+    v += (-1.3 * G * Math.sin(roll * Math.PI / 180) - 1.2 * v - 1.1 * x) * dt; x += v * dt;      // hanyut ke sisi sayap yang turun
+    raw[i][3] = roll; raw[i][0] += x;
+  }
+  const smooth = (src, sec) => {                                            // rata-rata Gauss: percepatan ikut mulus
+    const r = Math.round(sec * RATE * 2.5), w = Array.from({ length: 2 * r + 1 }, (_, j) => Math.exp(-0.5 * ((j - r) / (sec * RATE)) ** 2)), sum = w.reduce((a, b) => a + b);
+    const first = src[0], last = src[n - 1], slope = (k, a, b) => src[b][k] - src[a][k];
+    return src.map((p, i) => [0, 1, 2].map((k) => w.reduce((s, wj, j) => {
+      const m = i + j - r;
+      return s + wj * (m < 0 ? first[k] + m * slope(k, 0, 1) : m >= n ? last[k] + (m - n + 1) * slope(k, n - 2, n - 1) : src[m][k]);
+    }, 0) / sum));
+  };
+  const pos = smooth(raw, 0.22);
+  return { n, pos, follow: smooth(pos, 0.3), roll: raw.map((p) => p[3]) };
+})();
+const _a = new THREE.Vector3();
+const sample = (list, t, out) => {
+  const f = THREE.MathUtils.clamp(t * RATE, 0, FLOWN.n - 1.001), i = Math.floor(f);
+  return out.fromArray(list[i]).lerp(_a.fromArray(list[i + 1]), f - i);
+};
+function flightAt(t) {
+  const f = THREE.MathUtils.clamp(t * RATE, 0, FLOWN.n - 1.001), i = Math.floor(f);
+  return { pos: sample(FLOWN.pos, t, new THREE.Vector3()), roll: THREE.MathUtils.lerp(FLOWN.roll[i], FLOWN.roll[i + 1], f - i) };
+}
+/** Goyangan udara: beberapa sinus dengan frekuensi berbeda, -1..1. */
+const gust = (t, p) => 0.5 * Math.sin(t * 1.7 + p) + 0.3 * Math.sin(t * 3.9 + p * 2.3) + 0.2 * Math.sin(t * 7.3 + p * 4.1);
 const WATER_HALF_WIDTH = 9;
 const RIVER_END = 290;
 // =======================================================
@@ -307,8 +345,11 @@ export function createWorld(scene, lighting) {
   function stateAt(time) {
     const t = Math.max(0, time);
     const now = flightAt(t);
-    const next = flightAt(t + 0.08).pos;
-    if (next.distanceToSquared(now.pos) < 0.01) next.copy(now.pos).multiplyScalar(2).sub(flightAt(t - 0.08).pos);
+    const h = 0.05, ahead = flightAt(t + h).pos, behind = flightAt(t - h).pos;
+    const next = now.pos.clone().add(ahead).sub(behind);                    // arah gerak
+    const accel = ahead.add(behind).addScaledVector(now.pos, -2).divideScalar(h * h);
+    accel.y += G;
+    if (next.distanceToSquared(now.pos) < 1e-6) next.z += 1;
     _obj.position.copy(now.pos);
     _obj.up.set(0, 1, 0);
     const aim = THREE.MathUtils.smoothstep(t, 89.2, 89.9) * (1 - THREE.MathUtils.smoothstep(t, 96.6, 97.6));
@@ -318,9 +359,15 @@ export function createWorld(scene, lighting) {
     }
     _obj.lookAt(next);
     _f.set(0, 0, 1).applyQuaternion(_obj.quaternion);
-    const yawQuat = new THREE.Quaternion().setFromAxisAngle(Y, Math.atan2(_f.x, _f.z));
-    _obj.rotateZ(now.roll * Math.PI / 180);
-    return { pos: now.pos, quat: _obj.quaternion.clone(), yawQuat, roll: now.roll, pitch: Math.asin(THREE.MathUtils.clamp(_f.y, -1, 1)) };
+    // bingkai kamera sedikit tertinggal dari jet, jadi jet bergerak di dalam layar dan tidak terpaku di tengah
+    const follow = sample(FLOWN.follow, t, new THREE.Vector3()), heading = sample(FLOWN.follow, t + 0.1, new THREE.Vector3()).sub(sample(FLOWN.follow, t - 0.1, _p));
+    const yawQuat = new THREE.Quaternion().setFromAxisAngle(Y, Math.atan2(heading.x, heading.z));
+    const pitch = Math.asin(THREE.MathUtils.clamp(_f.y, -1, 1));
+    _obj.rotateZ((now.roll + 1.6 * gust(t, 0.4)) * Math.PI / 180);
+    const pull = accel.dot(_q.set(0, 1, 0).applyQuaternion(_obj.quaternion));                       // gaya angkat ke arah punggung jet
+    _obj.rotateX(-THREE.MathUtils.clamp(0.0016 * pull, -0.1, 0.16) - 0.008 * gust(t, 2.1));        // ditarik = hidung naik
+    _obj.rotateY(0.007 * gust(t, 5.2));
+    return { pos: now.pos, follow, quat: _obj.quaternion.clone(), yawQuat, roll: now.roll, pitch };
   }
 
   // ---------- kendali rig jet ----------
@@ -375,9 +422,13 @@ export function createWorld(scene, lighting) {
 
   /** Bingkai acuan kamera untuk shot dengan space 'jet' | 'jetyaw' | 'jetstart'. */
   function jetFrame(space, shot, time) {
-    if (space === 'jet') return { matrix: jet.matrixWorld, quat: jet.quaternion };
+    if (space === 'jet') {
+      // kamera telat mengikuti gulingan: yang di luar jet 0,05 detik; yang terpasang di badan jet hanya miring sedikit (posisinya tetap)
+      const late = stateAt(time - (shot.mount ? 0.04 : 0.05)).quat, quat = jet.quaternion.clone().multiply(stateAt(time).quat.invert().multiply(late));
+      return { matrix: shot.mount ? jet.matrixWorld : _m.compose(jet.position, quat, ONE).clone(), quat };
+    }
     const st = stateAt(space === 'jetstart' ? shot.start : time, shot);
-    _m.compose(st.pos, st.yawQuat, ONE);
+    _m.compose(st.follow, st.yawQuat, ONE);
     return { matrix: _m.clone(), quat: st.yawQuat };
   }
 
@@ -392,8 +443,7 @@ export function createWorld(scene, lighting) {
   ];
 
   // ---------- aset eksternal (dimuat asinkron) ----------
-  const transparents = [jetParts.canopy, river.mesh, ...explosion.objects, clouds.object, canopyDust.object, vegetation, vapor.object];   // semak ikut disembunyikan: terlalu kecil untuk peta DOF
-  const assets = createAssets(scene, { jet }, transparents);
+  const assets = createAssets(scene, { jet }, lighting);
   const ready = Promise.allSettled([
     assets.loadJet(jet, jetParts.group).then(({ rig, bombs: detached }) => {
       bombs.attach(detached);
@@ -401,7 +451,6 @@ export function createWorld(scene, lighting) {
       jetRig = rig;
       jetParts.canopyPivot.visible = false;          // kanopi placeholder diganti kanopi asli
       scene.add(rig.helper);
-      transparents.push(rig.helper);                 // tidak ikut pass depth DOF
       helpers.push(rig.helper);
     }).catch((e) => { console.error('[assets] jet/pilot gagal dimuat, memakai placeholder:', e); }),
     assets.loadRoom().catch((e) => { console.error('[assets] ruang rapat gagal dimuat:', e); }),
@@ -409,7 +458,7 @@ export function createWorld(scene, lighting) {
     for (const root of assets.skeletons.filter(Boolean)) {
       const h = new THREE.SkeletonHelper(root);
       h.visible = false; h.material.depthTest = false;
-      scene.add(h); helpers.push(h); transparents.push(h);
+      scene.add(h); helpers.push(h);
     }
     return r;
   });
@@ -445,8 +494,6 @@ export function createWorld(scene, lighting) {
     ROOM_BOX,
     assets,
     ready,
-    // objek transparan (disembunyikan saat pass depth DOF)
-    transparents,
     materials: { canopy: jetParts.canopyMat, water: river.mat },
   };
 }

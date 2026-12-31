@@ -69,26 +69,41 @@ function modelHeight(root, scale) {
 import { seatPerson, idle } from './seat.js';
 import { createCockpitControls } from './cockpitControls.js';
 
-export function createAssets(scene, world, transparents) {
+/** Ubah material PBR bawaan GLB menjadi Phong: ambient + diffuse (L.N) + specular (R.V) dari lampu di scene. */
+function toPhong(m) {
+  const { name, color, map, normalMap, normalScale, transparent, opacity, side, alphaTest, vertexColors, emissive, emissiveMap, emissiveIntensity } = m;
+  const p = new THREE.MeshPhongMaterial({ name, color, map, normalMap, normalScale, transparent, opacity, side, alphaTest, vertexColors, emissive, emissiveMap, emissiveIntensity });
+  p.specular.setHex(transparent ? 0x8a8a8a : 0x5a564e);
+  p.shininess = transparent ? 90 : 28;
+  return p;
+}
+
+export function createAssets(scene, world, lighting) {
   const heads = [];
   const idlers = [];
   let pilotIdle = null;
   let controls = null;
   let room = null;
   const skeletons = [];   // akar skeleton (pilot, peserta) untuk SkeletonHelper
-  const litMats = [];     // { m, base }  material PBR yang kecerahannya diatur
+  const litMats = [];     // { m, base, entry }  material Phong jet dan pilot; entry = catatan di lighting (tombol M, slider specular)
   const roomMats = [];    // { m, base }
   const glassMats = [];   // { m, base }  material transparan pada jet
   let brightness = ASSET_BRIGHTNESS;
   let roomBrightness = ROOM_BRIGHTNESS;
 
-  const applyLit = () => litMats.forEach(({ m, base }) => m.color.copy(base).multiplyScalar(brightness));
+  const applyLit = () => {
+    litMats.forEach(({ base, entry }) => entry.color.copy(base).multiplyScalar(brightness));
+    lighting.applyMaterials();
+  };
   const applyRoom = () => roomMats.forEach(({ m, base }) => m.color.copy(base).multiplyScalar(roomBrightness));
 
   /** Atur bayangan, kecerahan, dan material transparan pada sebuah model. */
-  function tune(root, gain = 1) {
+  function tune(root, gain = 1, jet = gain > 1) {
+    const phong = new Map();                       // material yang dipakai bersama tetap satu
+    const convert = (m) => { if (!phong.has(m)) phong.set(m, toPhong(m)); return phong.get(m); };
     root.traverse((o) => {
       if (!o.isMesh) return;
+      o.material = Array.isArray(o.material) ? o.material.map(convert) : convert(o.material);
       o.castShadow = true;
       o.receiveShadow = true;
       if (o.isSkinnedMesh) o.frustumCulled = false;
@@ -97,21 +112,19 @@ export function createAssets(scene, world, transparents) {
         if (!m || m.userData.tuned) return;
         m.userData.tuned = true;
         if (m.transparent) {            // kaca kanopi & HUD jet
+          m.opacity *= 0.45;            // Phong tidak menambah kilau langit, jadi kaca lebih tipis
           glassMats.push({ m, base: m.opacity });
           m.depthWrite = false;
-          m.envMapIntensity = 0.35;
-          m.roughness = Math.max(m.roughness ?? 0, 0.4);      // pantulan lampu kokpit melebar, bukan bintik putih
           o.castShadow = false;
           o.renderOrder = 2;
-          transparents.push(o);
         }
         if (m.emissive && m.emissive.getHex() !== 0) m.emissiveIntensity *= 0.5;   // HUD hijau jangan menyilaukan
         // panel kokpit tanpa tekstur aslinya putih polos: jadikan layar/panel gelap
-        if (gain > 1 && !m.map && !m.transparent && !/remaphydrabody/.test(m.name)) { m.color.setHex(0x14181a); m.roughness = 0.6; m.metalness = 0; }
+        if (jet && !m.map && !m.transparent && !/remaphydrabody/.test(m.name)) { m.color.setHex(0x14181a); }
         if (/hydra\.026/.test(m.name)) m.onBeforeCompile = (s) => {   // panel ungu (warna kunci tekstur) jadi abu-abu gelap
           s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  if (min(diffuseColor.r, diffuseColor.b) > diffuseColor.g * 1.6 && diffuseColor.b > 0.12) diffuseColor.rgb = vec3(0.03);');
         };
-        if (m.color) litMats.push({ m, base: m.color.clone().multiplyScalar(m.transparent ? 0.3 : gain) });   // kaca gelap: tidak memutih kena matahari
+        litMats.push({ m, entry: lighting.register(m, { reflect: m.transparent ? 0.3 : 0 }), base: m.color.clone().multiplyScalar(m.transparent ? 0.3 : gain) });   // kaca gelap: tidak memutih kena matahari
       });
     });
     applyLit();
@@ -175,7 +188,7 @@ export function createAssets(scene, world, transparents) {
     model.position.set(S * JET.center[0], -S * JET.center[1], S * JET.center[2]);
     holder.add(model);
     const rig = createJetRig(model, jetGltf.animations); // harus sebelum tune() (mesh dipecah)
-    tune(model, 3.2);                                    // abu-abu terang seperti jet pada referensi
+    tune(model, 5.5);                                    // abu-abu terang seperti jet pada referensi
 
     const bombs = detachBombs(holder);
 
@@ -183,7 +196,7 @@ export function createAssets(scene, world, transparents) {
     const pilot = SkeletonUtils.clone(pilotGltf.scene);
     pilot.scale.multiplyScalar(PILOT_SCALE);
     const bones = applyPose(pilot, PILOT_POSE);
-    tune(pilot);
+    tune(pilot, 1.5, false);
     const hips = new THREE.Vector3();
     bones.Hips.getWorldPosition(hips);
     pilot.position.copy(SEAT).sub(hips);                // pinggul tepat di kursi, menghadap +Z (searah hidung)
@@ -249,7 +262,6 @@ export function createAssets(scene, world, transparents) {
       } else if (old.transparent) {                        // kaca jendela
         m = new THREE.MeshBasicMaterial({ color: old.color, transparent: true, opacity: old.opacity, depthWrite: false, side: THREE.DoubleSide });
         o.renderOrder = 2;
-        transparents.push(o);
       } else if (old.emissive && old.emissive.getHex() !== 0) {   // lampu neon
         m = new THREE.MeshBasicMaterial({ color: old.emissive });
       } else {

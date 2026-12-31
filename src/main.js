@@ -6,7 +6,6 @@ import * as THREE from 'three';
 import { shots } from './data/shots.js';
 import { Director } from './core/director.js';
 import { CameraRig, INDOOR_X } from './core/cameraRig.js';
-import { PostFX } from './core/postfx.js';
 import { createLighting } from './world/lighting.js';
 import { createWorld } from './world/world.js';
 import { initUI } from './ui/ui.js';
@@ -18,9 +17,9 @@ const canvas = document.getElementById('c');
 const stage = document.getElementById('stage');
 const toastEl = document.getElementById('toast');
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });   // MSAA ada di composer
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;   // diterapkan oleh OutputPass (post-processing)
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 2.39, 0.5, 12000);
@@ -29,7 +28,6 @@ const lighting = createLighting(scene, renderer);
 const world = createWorld(scene, lighting);
 const director = new Director(shots);
 const rig = new CameraRig({ camera, dom: canvas, director, world });
-const postfx = new PostFX(renderer, scene, camera, world.transparents);
 
 lighting.setPreset(shots[0].lighting || 'golden', true);
 
@@ -38,9 +36,6 @@ let time = 0;
 let playing = false;
 let currentAspect = 2.39;
 let lastShot = -1, lastMode = 'directed';
-
-// DOF default saat kamera manual (orbit/fly/free): fokus ke jet
-const MANUAL_DOF = { focus: 'jet', aperture: 0.0004, maxblur: 0.006 };
 
 // ---------- util ----------
 function toast(msg) {
@@ -61,7 +56,6 @@ function resize() {
   stage.style.left = `${(W - w) / 2}px`;
   stage.style.top = `${(H - h) / 2}px`;
   renderer.setSize(w, h, false);
-  postfx.setSize(w, h);
   camera.aspect = currentAspect;
   camera.updateProjectionMatrix();
 }
@@ -106,7 +100,7 @@ const ui = initUI({
   recordPose,
   nudgeFov: (d) => rig.nudgeFov(d),
 });
-const panel = initPanel({ rig, lighting, postfx, world });
+const panel = initPanel({ rig, lighting, world });
 const overlay = initOverlay(stage);
 const NO_OVERLAY = { shot: {} };
 
@@ -131,7 +125,6 @@ world.ready.then(() => {
     const near = s.id.startsWith('hand-near');
     s._tgt.points.forEach((p) => p.copy(grip));
     s._pos.points.forEach((p) => near ? p.set(grip.x + 0.3, grip.y + 0.16, grip.z + 0.24) : p.set(grip.x - 0.42, grip.y + 0.3, grip.z + 0.1));
-    s.dof.focus = s._pos.points[0].distanceTo(grip);
   }
   warmUp();
   toast('Aset selesai dimuat');
@@ -151,7 +144,7 @@ function warmUp() {
   camera.position.copy(world.jet.position).add(new THREE.Vector3(12, 4, 20));
   camera.lookAt(world.jet.position);
   lighting.update(0, world.jet.position, camera);
-  postfx.render(0);
+  renderer.render(scene, camera);
   saved.forEach(([o, v, c]) => { o.visible = v; o.frustumCulled = c; });
   lastShot = -1;                                  // preset cahaya shot aktif dipasang ulang
 }
@@ -168,11 +161,10 @@ function adaptQuality(dt, cut) {
   if (Math.abs(next - ratio) < 0.02) return;
   ratio = next;
   renderer.setPixelRatio(ratio);
-  postfx.setPixelRatio(ratio);
   resize();
 }
 
-if (import.meta.env.DEV) window.__film = { postfx, lighting, world, renderer, scene, camera };   // untuk profiling
+if (import.meta.env.DEV) window.__film = { lighting, world, renderer, scene, camera };   // untuk profiling
 
 // ---------- loop ----------
 const clock = new THREE.Clock();
@@ -200,7 +192,6 @@ function frame() {
       lastMode = rig.mode;
       if (rig.mode === 'directed') {
         if (lighting.auto) lighting.setPreset(info.ev.shot.lighting || 'golden', true);
-        postfx.cut();
       }
     }
 
@@ -251,15 +242,9 @@ function frame() {
     lighting.sun.shadow.autoUpdate = !indoor && !shot.diorama;
     lighting.update(dt, rig.focusPoint, camera);
 
-    // depth of field: fokus ke jet (rack focus mengikuti jarak kamera ke jet)
-    const cfg = directed ? shot.dof : MANUAL_DOF;
-    let dof = null;
-    if (cfg) dof = { focus: cfg.focus === 'jet' ? rig.jetDistance : cfg.focus, aperture: cfg.aperture, maxblur: cfg.maxblur };
-    postfx.update(dt, time, { cur: lighting.cur, dof, speed: shot.speed ?? 0 });
-
     // layar HUD penuh menutup canvas, jadi adegan 3D tidak perlu digambar
     const covered = shot.overlay?.type === 'time' || shot.overlay?.type === 'gwarn';
-    if (!covered) postfx.render(dt);
+    if (!covered) renderer.render(scene, camera);
     if (playing) adaptQuality(dt, cut);
     ui.refresh();
     panel.sync();
