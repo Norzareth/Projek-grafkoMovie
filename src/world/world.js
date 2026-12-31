@@ -24,15 +24,15 @@ const WATER_Y = 2.2;
 // roll +: miring kanan (sayap kanan turun), 180: terbalik. Sudut mengikuti video referensi.
 const FLIGHT = [
   // 0:00 lembah, miring 90 derajat di 0:06, lalu naik di atas pegunungan (0:33)
-  [0,-5710,220,0,0],[5.9,-5340,212,70,0],[6.6,-5280,210,88,0],[10.4,-4940,200,84,0],[10.9,-4890,200,20,0],[12.2,-4780,198,4,0],[22.4,-4130,185,14,0],[24.75,-3910,180,-6,0],[29.5,-3530,330,0,0],[33.2,-3250,560,0,0],[34.2,-3180,590,-6,0],[35.07,-3120,610,-24,0],
-  // 0:35 di atas awan, lalu turun kembali ke lembah saat layar menampilkan radar dan ruang rapat
-  [36.2,-3012,636,-4,0],[38.5,-2790,630,5,0],[40.5,-2595,560,0,0],[42.4,-2400,470,-3,0],[44.6,-2165,300,0,0],[46,-2002,190,2,0],
+  [0,-5710,220,0,0],[5.9,-5340,212,70,0],[6.6,-5280,210,88,0],[10.4,-4940,200,84,0],[10.9,-4890,200,20,0],[12.2,-4780,198,4,0],[22.4,-4130,185,14,0],[24.75,-3910,180,-6,0],[29.5,-3530,330,0,0],[33.2,-3250,560,0,0],[34.2,-3180,590,-6,0],[34.65,-3150,600,-40,0],[35.07,-3120,610,-86,0],[35.6,-3068,623,-146,0],[36.1,-3021,634,-178,0],[36.6,-2975,640,-196,0],
+  // 0:35 berguling satu putaran penuh menembus awan (-360 = tegak), lalu turun kembali ke lembah saat layar menampilkan radar dan ruang rapat
+  [37.6,-2880,640,-318,0],[38.5,-2790,630,-356,0],[40.5,-2595,560,-360,0],[42.4,-2400,470,-3,0],[44.6,-2165,300,0,0],[46,-2002,190,2,0],
   // 0:46 menyusuri lembah: miring kanan 85, membalik ke kiri di 0:54, lalu meliuk
   [46.8,-1920,165,3,0],[48.8,-1750,160,12,0],[49.6,-1680,158,18,0],[50.6,-1590,155,34,0],[51.6,-1500,152,52,0],[52.4,-1430,150,84,4],[54.15,-1260,150,80,4],[54.45,-1232,150,8,0],[54.8,-1200,150,-76,-4],[56.4,-1050,152,-70,-4],[56.9,-1000,153,-20,0],[57.4,-955,155,8,0],[57.6,-936,155,48,0],[59.3,-780,158,58,4],[60.0,-715,160,-30,0],[60.55,-665,160,-22,0],[61.07,-615,150,62,0],[61.5,-570,140,80,0],[62.0,-520,145,82,0],[62.4,-480,156,74,0],[63.0,-415,172,40,0],[63.3,-382,178,2,0],[63.6,-348,182,-36,0],[64.0,-302,184,-66,0],[64.32,-265,187,-78,0],
   // 1:06 melewati bukit terakhir, lalu turun ke gurun
   [64.9,-190,208,-30,0],[65.6,-87,248,0,0],[66.57,60,285,12,0],[67.9,262,180,0,0],[68.6,382,108,0,0],[69.23,492,44,2,0],[69.8,582,23,0,0],[70.4,672,19,0,0],
-  // 1:11 terbang rendah di gurun, lalu menanjak (1:15)
-  [71.2,785,19,0,0],[71.9,877,32,0,0],[74.4,1192,22,0,0],[75.3,1298,24,0,0],[76.0,1368,42,0,0],[76.7,1422,95,0,0],
+  // 1:11 terbang rendah dan datar di gurun, baru menanjak setelah tuas ditarik (1:15)
+  [71.2,785,19,0,0],[71.9,877,19,0,0],[74.4,1192,19,0,0],[75.15,1280,19,0,0],[75.4,1309,22,0,0],[76.0,1368,42,0,0],[76.7,1422,95,0,0],
   // 1:17 menanjak, miring, lalu terbalik melewati puncak (1:24)
   [77.48,1468,165,34,0],[78.2,1518,245,14,0],[78.9,1563,325,4,0],[80.3,1628,440,0,0],[81.57,1688,540,-38,0],[82.7,1743,610,-78,0],[83.3,1771,634,-114,0],[83.9,1799,650,-166,0],[84.3,1818,653,-180,0],[84.98,1853,640,-180,0],
   // 1:25 menukik dalam keadaan terbalik, 1:27 berguling balik sampai tegak (1:29) ke arah target, melepas bom (1:36), menarik naik (1:38)
@@ -40,6 +40,8 @@ const FLIGHT = [
   // 1:40 menanjak tajam menjauhi target
   [100.57,2575,320,0,0],[103.9,2800,520,0,0],[105.5,2950,640,0,0],[107.4,3070,682,0,0],[108.6,3150,708,0,0],[110,3225,810,2,0],[113,3400,1190,0,0],[118,3700,1750,0,0],
 ];
+// putaran di 0:36 selesai pada -360: baris sebelumnya digeser satu putaran supaya sudutnya menyambung ke 0
+for (const k of FLIGHT) k[3] += k[0] < 41 ? 360 : 0;
 /** Titik kasar pada tabel (belum ada bobot dan inersia). */
 function keyAt(t) {
   const seg = FLIGHT;
@@ -276,10 +278,10 @@ export function createWorld(scene, lighting) {
   outdoor.add(terrain.group);
   const solid = terrain.mat;
   const vegetation = createVegetation(outdoor, terrain.surfaceAt, floorCenter);
-  const apronGeo = new THREE.PlaneGeometry(20000, 20000, 1, 1).rotateX(-Math.PI / 2);
-  apronGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Array(4).fill(SAND).flat(), 3));
+  const apronGeo = new THREE.CircleGeometry(12000, 48).rotateX(-Math.PI / 2);
+  apronGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Array(apronGeo.attributes.position.count).fill(SAND).flat(), 3));
   const uv = apronGeo.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 20000 / DETAIL, uv.getY(i) * 20000 / DETAIL);
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 24000 / DETAIL, uv.getY(i) * 24000 / DETAIL);
   // gurun luas ada di bawah terrain: polygonOffset mencegah keduanya berebut tampil (z-fighting) dari ketinggian
   const apronMat = solid.clone();
   apronMat.onBeforeCompile = solid.onBeforeCompile;
@@ -306,7 +308,7 @@ export function createWorld(scene, lighting) {
   const diorama = createDiorama(scene, lighting);
   const scenery = createScenery(outdoor);
   const canopyDust = createCanopyDust(jet);
-  const clouds = createClouds(scene, 35.07, 42.4);
+  const clouds = createClouds(scene, 29.5, 42.4, flightAt);
   const downdraft = createDowndraft(scene, flightAt, heightAt);
 
   const target = new THREE.Group();
@@ -466,7 +468,7 @@ export function createWorld(scene, lighting) {
   /** Gambar hanya lokasi yang sedang disorot kamera. */
   function setLocation(indoor, diorama) {
     jet.visible = !indoor && !diorama;
-    outdoor.visible = jet.visible && !clouds.object.visible;     // lapisan awan menutup daratan
+    outdoor.visible = jet.visible;
     if (assets.room) assets.room.visible = indoor;
   }
 

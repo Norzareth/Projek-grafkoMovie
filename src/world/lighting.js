@@ -45,7 +45,7 @@ export const PRESETS = {
   indoor: {
     sky: false, sunElev: 50, sunAzim: 200, sunColor: 0xfff1d8, sunInt: 1.0,
     ambColor: 0xffeed9, ambInt: 1.6, hemiSky: 0xe1e6ec, hemiGround: 0x6c5a47, hemiInt: 1.2,
-    fogColor: 0x15171a, bg: 0xdbc497, fogNear: 20000, fogFar: 40000, exposure: 0.95,
+    fogColor: 0x15171a, bg: 0xb9b48c, fogNear: 20000, fogFar: 40000, exposure: 0.62,
     turbidity: 4, rayleigh: 1, mie: 0.004, mieG: 0.8,
     jetGlow: 0,
   },
@@ -66,6 +66,8 @@ export const PRESETS = {
 };
 
 // insert tangan: langit dan matahari sama dengan golden, tetapi cahaya dasarnya redup sehingga highlight pada tuas menonjol
+// di antara awan (0:35 - 0:42): cahaya putih lembut dan kabut udara yang lebih tebal
+PRESETS.awan = { ...PRESETS.golden, skyTint: [1.2, 1.12, 0.9], sunInt: 6, ambInt: 1.1, hemiInt: 2.8, fogColor: 0xc4bd9c, bg: 0xc4bd9c, fogNear: 400, fogFar: 5200, env: 'golden' };
 PRESETS.cockpit = { ...PRESETS.golden, sunInt: 3, ambInt: 0.25, hemiInt: 0.5, exposure: 0.36, env: 'golden' };
 
 const BLACK = new THREE.Color(0x000000);
@@ -101,11 +103,14 @@ export function createLighting(scene, renderer) {
   sky.scale.setScalar(9000);
   scene.add(sky);
   // corak langit per preset: krem kekuningan seperti video, tidak putih menyilaukan
+  // dekat cakrawala krem hangat, makin tinggi makin kebiruan; awannya diperbanyak supaya tidak polos
   const skyTint = { value: new THREE.Vector3(1, 1, 1) };
+  sky.material.uniforms.cloudCoverage.value = 0.55;
+  sky.material.uniforms.cloudDensity.value = 0.55;
   sky.material.onBeforeCompile = (s) => {
     s.uniforms.skyTint = skyTint;
     s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 skyTint;\nvoid main() {')
-      .replace(/gl_FragColor = vec4\( texColor, 1\.0 \);/, 'vec3 sk = min( texColor, vec3( 6.0 ) ); float lum = dot( sk, vec3( 0.3, 0.59, 0.11 ) );\ngl_FragColor = vec4( mix( sk, vec3( lum ), 0.45 ) * skyTint / ( 1.0 + 0.55 * lum ), 1.0 );');
+      .replace(/gl_FragColor = vec4\( texColor, 1\.0 \);/, 'float high = smoothstep( 0.12, 0.6, direction.y ); vec3 sk = min( texColor, vec3( 6.0 ) ); float lum = dot( sk, vec3( 0.3, 0.59, 0.11 ) );\ngl_FragColor = vec4( mix( sk, vec3( lum ), 0.45 + 0.3 * high ) * mix( skyTint, vec3( 0.86, 1.0, 0.86 ), high ) / ( 1.0 + 0.55 * lum ), 1.0 );');
   };
   const su = sky.material.uniforms;
 

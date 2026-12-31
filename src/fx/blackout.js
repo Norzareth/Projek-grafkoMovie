@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // G-LOC: pandangan menggelap dan menyempit, lalu pulih. Juga kamera miring pelan seperti bingung.
 const sm = THREE.MathUtils.smoothstep;
 export function blackoutAt(t) {
-  if (t >= 107.5 && t < 113) return 0.35 * sm(t, 107.5, 110) + 0.35 * sm(t, 110, 112.8);
+  if (t >= 107.5 && t < 113) return t > 110.98 && t < 112.07 ? 0.3 : 0.35 * sm(t, 107.5, 110) + 0.35 * sm(t, 110, 112.8);   // wajah pilot (1:51) tetap terlihat
   if (t >= 114.32 && t < 116) return 0.5 * (1 - sm(t, 114.32, 116));     // 1:53 (ledakan) tetap jelas
   return 0;
 }

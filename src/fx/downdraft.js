@@ -41,7 +41,7 @@ export function createDowndraft(scene, flightAt, heightAt) {
     s.position.set(c0.x + Math.cos(th) * q, heightAt(c0.x, c0.z) + r * 1.05 + r * Math.sin(ph) + 1, c0.z + Math.sin(th) * q);
     s.scale.setScalar(4 + 8 * e + rnd(i, 4) * 6);
     s.material.rotation = rnd(i, 5) * 6.28;
-    s.material.opacity = 0.42 * Math.min(1, t * 5) * (1 - t / 8);
+    s.material.opacity = 0.5 * Math.min(1, t * 5) * (1 - t / 8);
   });
 
   return (time, hidden, camera) => {
@@ -54,7 +54,7 @@ export function createDowndraft(scene, flightAt, heightAt) {
       const p = flightAt(born).pos;
       if (p.z < 480 || p.distanceTo(flightAt(time).pos) > 600) return;   // hanya gurun, bukan adegan lain
       const climb = Math.max(0, flightAt(born + 0.3).pos.y - p.y) / 0.3;  // menanjak = semburan lebih kuat
-      const power = THREE.MathUtils.clamp((230 - p.y) / 140, 0, 1) * (1 + Math.min(climb / 60, 1));
+      const power = THREE.MathUtils.clamp((230 - p.y) / 140, 0, 1) * (1 + 0.2 * Math.min(climb / 60, 1));
       if (power <= 0.05) return;
       const side = n % 2 ? 1 : -1, f = age / LIFE, ease = 1 - (1 - f) * (1 - f);
       const x = p.x + side * (5 + ease * (20 + 30 * rnd(n, 4)) * power);

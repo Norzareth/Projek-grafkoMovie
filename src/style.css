@@ -29,11 +29,11 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 #overlay .hud-time { text-align: left; }
 #overlay { container-type: size; }
 #overlay .hud-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
-#overlay .hud-time { position: relative; width: 84%; }
+#overlay .hud-time { position: relative; width: 88%; }
 #overlay .hud-label { color: #b7d3d3; font-size: 6.5cqh; letter-spacing: .12em; margin-bottom: 2cqh; }
 #overlay .hud-row { display: flex; align-items: stretch; gap: 2.5cqw; }
 #overlay .hud-hatch { width: 1.7cqw; margin: 1.5cqh 0; background: repeating-linear-gradient(135deg, #8fa8a4 0 .7cqh, transparent .7cqh 1.8cqh); }
-#overlay .hud-digits { font: 500 21cqh/1.05 Consolas, 'Courier New', monospace; letter-spacing: .06em; text-shadow: 0 0 2.4cqh color-mix(in srgb, currentColor 55%, transparent); }
+#overlay .hud-digits { font: 500 25cqh/1.05 Consolas, 'Courier New', monospace; letter-spacing: .06em; text-shadow: 0 0 2.4cqh color-mix(in srgb, currentColor 55%, transparent); }
 #overlay .hud-g { padding: 4.5cqh; background: repeating-linear-gradient(135deg, #e0301f 0 2.2cqh, #1a0403 2.2cqh 4.4cqh);
   animation: gblink .5s steps(2) infinite; }
 #overlay .hud-g span { display: block; padding: 3cqh 12cqw; background: #060203; font: 500 15cqh/1.1 Consolas, monospace; color: #ff5a4a; letter-spacing: .1em; text-shadow: 0 0 3cqh #ff2a1a; }

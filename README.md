@@ -13,22 +13,22 @@ Frame referensi ada di zip terpisah (frame-referensi.zip). Jangan dimasukkan ke 
 - Terrain lembah V, gurun, dan pegunungan dibuat prosedural (src/world/terrainMath.js, scenery.js); radar 3D di src/world/diorama.js.
 - Aset: jet_fighter (jet), military_man (1) (pilot duduk, dipose lewat tulang), meeting_room (ruang briefing),
   military_man (2) + soldier + woman (peserta briefing; yang berpose T sudah diturunkan lengannya).
-- HUD 2D (TIME ON TARGET, peringatan 8.0 - 9.0 G, layar bidik MFD satu gaya), radar 3D dengan rute, bom bawaan model jet lepas di 1:36, ledakan di 1:53.
-- Preset lighting 'indoor' untuk ruang rapat; golden, noon (0:35), dusk (0:49 - 1:04), tactical untuk layar HUD, dan radar untuk semua peta 3D.
-- Rig: jet (kanopi, kemudi, roda), pilot (lengan IK, kepala), dan peserta briefing (panggul, dada, kepala).
+- HUD 2D (TIME ON TARGET, peringatan 8.0 - 9.0 G, layar bidik MFD satu gaya), radar 3D dengan rute, dua bom bawaan model jet lepas di 1:36 (bom lain pada model disembunyikan), ledakan di 1:53.
+- Preset lighting 'indoor' untuk ruang rapat; golden, awan (0:35 - 0:42), dusk (0:49 - 1:04), tactical untuk layar HUD, dan radar untuk semua peta 3D.
+- Rig: jet (kanopi, kemudi, roda), pilot (lengan IK, kepala), dan peserta briefing (panggul, pinggang, dada, leher, kepala).
   Lihat semuanya lewat panel > Jet > Tampilkan skeleton.
 
 ## Bukti rubrik di timeline
 | Rubrik | Waktu |
 |---|---|
 | Zoom in/out | 0:35 - 0:42 (in), 1:01 - 1:04 (in), 0:33 - 0:35 (out), 1:19 (out); manual: Ctrl + scroll di fly cam |
-| Pitch, yaw, roll | 0:52 - 0:56 (miring kanan 85° lalu kiri 76°), 1:22 - 1:25 (berguling sampai terbalik), 1:25 (pitch -90°, jet menukik terbalik), 1:27 - 1:29 (berguling balik sampai tegak) |
+| Pitch, yaw, roll | 0:35 - 0:38 (satu putaran 360° menembus awan), 0:52 - 0:56 (miring kanan 85° lalu kiri 76°), 1:22 - 1:25 (berguling sampai terbalik), 1:25 (pitch -90°, jet menukik terbalik), 1:27 - 1:29 (berguling balik sampai tegak) |
 | Orbit rotate | 0:58 - 1:01 (satu putaran 360°), dan mode orbit (C, lalu T untuk putar otomatis) |
 | Collision | 0:43 (bounding box jet masuk gerbang radar, gerbang menyala hijau dan timer mulai), 0:06 - 0:08, 0:22 - 0:25, 0:58 - 1:04, 1:09 - 1:12, dan semua kamera manual (C / F): tanah, gunung, jet, bangunan sasaran, dinding, meja, dan orang di ruang rapat |
 | Ambient, diffuse, specular | tombol M; tuas di 0:31 - 0:33; gunung radar (Phong) 0:42, 1:12, 1:20 |
 | Shadow | 1:09 - 1:11 (bayangan jet di pasir), 0:22 - 0:25 dan 0:58 - 1:01 (bayangan lembah) |
-| Transparency | kanopi 0:10 - 0:12, uap air 0:06 dan 1:01, debu 1:09 - 1:20, 1:30, 1:53 |
-| Lighting tema | radar 0:03, 0:42, 1:05, 1:12, 1:20, 1:26, 1:40; noon 0:35, dusk 0:49 - 1:04, kokpit redup 0:31, 1:14, 1:31, 1:35, 1:37, 1:48, golden selebihnya |
+| Transparency | kanopi 0:10 - 0:12, awan (bidang bertekstur) 0:33 - 0:42, uap air 0:06 dan 1:01, debu 1:09 - 1:20, 1:30, 1:53 |
+| Lighting tema | radar 0:03, 0:42, 1:05, 1:12, 1:20, 1:26, 1:40; awan 0:35 - 0:42, dusk 0:49 - 1:04, kokpit redup 0:31, 1:14, 1:31, 1:35, 1:37, 1:48, golden selebihnya |
 | Environment | sky, fog, pantulan langit; awan 0:35 - 0:42 |
 | Sinematografi | letterbox 2.39 ke 1.89 di 0:33, potongan shot, framing, zoom, dan shake kamera |
 

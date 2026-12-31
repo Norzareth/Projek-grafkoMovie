@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ROOM, pose, talking } from '../data/acting.js';
 
 // Membengkokkan mesh orang berdiri menjadi pose duduk (juga untuk model tanpa tulang).
 // Ruang lokal holder: kaki di y = 0, menghadap +Z.
@@ -64,37 +65,47 @@ export function seatPerson(holder, person, dropArms, idlers, phase, bend = 1.15)
   }
   holder.remove(person);
 
-  // skeleton duduk: pelvis -> chest -> head. GPU yang menggerakkan vertex, bukan CPU.
+  // skeleton duduk (hierarki): pelvis -> spine -> chest -> neck -> head. GPU yang menggerakkan vertex, bukan CPU.
   const bone = (name, y) => { const b = new THREE.Bone(); b.name = name; b.position.y = y; return b; };
-  const pelvis = bone('pelvis', 0.52 * h), chest = bone('chest', 0.06 * h), head = bone('head', 0.26 * h);
-  pelvis.add(chest); chest.add(head);
-  const top = bone('head_tip', 0.15 * h); head.add(top);      // hanya untuk SkeletonHelper
+  const chain = [['pelvis', 0.52], ['spine', 0.05], ['chest', 0.11], ['neck', 0.14], ['head', 0.05], ['head_tip', 0.12]].map(([n, y]) => bone(n, y * h));
+  chain.reduce((a, b) => { a.add(b); return b; });
+  const [pelvis, spine, chest, neck, head] = chain;           // head_tip hanya untuk SkeletonHelper
   holder.add(pelvis);
   holder.updateMatrixWorld(true);
-  const skeleton = new THREE.Skeleton([pelvis, chest, head]);
+  const skeleton = new THREE.Skeleton([pelvis, spine, chest, neck, head]);
   skinned.forEach((m) => { holder.add(m); m.updateMatrixWorld(true); m.bind(skeleton); });
-  idlers.push({ pelvis, chest, head, phase });
+  idlers.push({ spine, chest, neck, head, phase, h });
   return { h, back };
 }
 
-/** Bobot kulit otomatis menurut tinggi: panggul diam, dada, lalu kepala. */
+/** Bobot kulit otomatis menurut tinggi: tiap ruas dilebur ke ruas berikutnya supaya badan melengkung halus. */
 function addWeights(g, h) {
   const p = g.attributes.position, idx = new Uint16Array(p.count * 4), w = new Float32Array(p.count * 4);
+  const joints = [[0.52, 0.62], [0.62, 0.77], [0.8, 0.86], [0.86, 0.91]];          // rentang tinggi peleburan antar ruas
   for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i);
-    const head = sm(y, 0.82 * h, 0.87 * h);
-    const chest = sm(y, 0.52 * h, 0.7 * h) * (1 - head);
-    idx.set([0, 1, 2, 0], i * 4);
-    w.set([1 - chest - head, chest, head, 0], i * 4);
+    const y = p.getY(i) / h;
+    let b = 0;
+    while (b < 3 && y > joints[b][1]) b++;
+    const k = sm(y, ...joints[b]);
+    idx.set([b, b + 1, 0, 0], i * 4);
+    w.set([1 - k, k, 0, 0], i * 4);
   }
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4));
   g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(w, 4));
 }
 
-/** Gerak diam: napas, badan bergoyang pelan, kepala menoleh & mengangguk. Mengikuti waktu timeline. */
-export function idle({ chest, head, phase }, time) {
-  const t = time + phase * 3.7;
-  chest.rotation.set(0.02 * Math.sin(t * 0.43 + 1), 0.03 * Math.sin(t * 0.31), 0.025 * Math.sin(t * 0.6));
-  chest.scale.setScalar(1 + 0.008 * Math.sin(t * 1.7));
-  head.rotation.set(0.07 * Math.sin(t * 0.9 + phase), 0.28 * Math.sin(t * 0.55) * Math.sin(t * 0.23 + phase), 0.03 * Math.sin(t * 0.7));
+/** Goyangan kecil yang tidak terasa berulang, -1..1. */
+const drift = (t, p) => 0.5 * Math.sin(t * 0.83 + p) + 0.32 * Math.sin(t * 1.37 + p * 2.1) + 0.18 * Math.sin(t * 2.31 + p * 3.7);
+
+/** Akting + gerak diam. Gerak merambat: kepala lebih dulu, leher, dada, lalu pinggang menyusul. Mengikuti waktu timeline. */
+export function idle({ spine, chest, neck, head, phase, h }, time) {        // phase = nomor orang (mulai 1)
+  const t = time + phase * 3.7, who = phase - 1;
+  const [a, b, c, d] = [0, 0.07, 0.18, 0.3].map((late) => pose(ROOM[who], time - late));
+  const over = 0.14 * (a.yaw - d.yaw), breath = Math.sin(t * 1.55);         // over: kepala sedikit lewat dari tujuan, lalu kembali
+  const talk = talking(who, time), beat = talk * (0.6 * Math.sin(time * 7.3) + 0.4 * Math.sin(time * 11.9 + 1)) * (0.7 + 0.3 * Math.sin(time * 2.6));
+  spine.rotation.set(0.55 * d.lean + 0.012 * drift(t * 0.7, 1), 0.12 * d.yaw + 0.014 * drift(t * 0.6, 2), 0.014 * drift(t * 0.55, 3));
+  chest.rotation.set(0.45 * c.lean - 0.01 * breath + 0.012 * beat, 0.2 * c.yaw + 0.03 * talk * drift(time * 2, 4), 0.25 * c.roll - 0.01 * drift(t * 0.55, 3.4));
+  chest.position.y = 0.11 * h + 0.0025 * h * breath;                         // bahu naik turun saat bernapas
+  neck.rotation.set(0.45 * b.pitch - 0.3 * c.lean + 0.02 * beat, 0.3 * b.yaw + 0.02 * drift(t, 5), 0.35 * b.roll + 0.012 * drift(t * 0.8, 6));
+  head.rotation.set(0.55 * a.pitch - 0.3 * d.lean + 0.035 * beat + 0.018 * drift(t * 1.1, 7), 0.38 * a.yaw + over + 0.03 * drift(t * 0.9, 8), 0.4 * a.roll + 0.02 * drift(t * 0.75, 9) + 0.02 * talk * drift(time * 2.4, 10));
 }

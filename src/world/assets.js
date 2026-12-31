@@ -68,6 +68,7 @@ function modelHeight(root, scale) {
 
 import { seatPerson, idle } from './seat.js';
 import { createCockpitControls } from './cockpitControls.js';
+import { PILOT, pose } from '../data/acting.js';
 
 /** Ubah material PBR bawaan GLB menjadi Phong: ambient + diffuse (L.N) + specular (R.V) dari lampu di scene. */
 function toPhong(m) {
@@ -149,16 +150,20 @@ export function createAssets(scene, world, lighting) {
     return bones;
   }
 
-  /** Pisahkan dua bom belakang dari mesh jet (satu kiri, satu kanan) supaya bisa dilepas pada 1:36. */
+  /** Pisahkan dua bom belakang dari mesh jet (satu kiri, satu kanan) supaya bisa dilepas pada 1:36.
+   *  Bom lain pada model dibuang: jet hanya membawa dua bom, jadi kosong setelah keduanya dijatuhkan. */
   function detachBombs(holder) {
     holder.updateMatrixWorld(true);
     let src = null;
-    holder.traverse((o) => { if (o.isMesh && /Mat_hydra\.015_/.test(o.material.name)) src = o; });
+    holder.traverse((o) => {
+      if (o.isMesh && /Mat_hydra\.015_/.test(o.material.name)) src = o;
+      if (o.isMesh && /Mat_hydra\.01[67]_/.test(o.material.name)) o.visible = false;          // empat bom hijau
+    });
     if (!src) { console.warn('[assets] bom pada model jet tidak ditemukan'); return []; }
-    const m = holder.matrixWorld.clone().invert().multiply(src.matrixWorld), rest = [], left = [], right = [];
+    const m = holder.matrixWorld.clone().invert().multiply(src.matrixWorld), left = [], right = [];
     for (const { indices, box } of islands(src)) {
       const c = box.clone().applyMatrix4(m).getCenter(new THREE.Vector3());
-      (c.z > -2.2 ? rest : c.x > 0 ? left : right).push(...indices);
+      if (c.z < -2.2) (c.x > 0 ? left : right).push(...indices);
     }
     const bombs = [left, right].filter((l) => l.length).map((indices, i) => {
       const bomb = subMesh(src, indices, i ? 'bom_kanan' : 'bom_kiri');
@@ -171,7 +176,7 @@ export function createAssets(scene, world, lighting) {
       bomb.castShadow = bomb.receiveShadow = true;
       return bomb;
     });
-    src.geometry.setIndex(rest);
+    src.visible = false;
     return bombs;
   }
 
@@ -196,7 +201,7 @@ export function createAssets(scene, world, lighting) {
     const pilot = SkeletonUtils.clone(pilotGltf.scene);
     pilot.scale.multiplyScalar(PILOT_SCALE);
     const bones = applyPose(pilot, PILOT_POSE);
-    tune(pilot, 1.5, false);
+    tune(pilot, 0.75, false);
     const hips = new THREE.Vector3();
     bones.Hips.getWorldPosition(hips);
     pilot.position.copy(SEAT).sub(hips);                // pinggul tepat di kursi, menghadap +Z (searah hidung)
@@ -209,12 +214,14 @@ export function createAssets(scene, world, lighting) {
     pilotIdle = (time, { roll, pitch, dizzy = 0 }) => {
       const side = Math.sin(roll * D2R);                      // -1..1, nol saat tegak/terbalik
       const g = THREE.MathUtils.clamp(pitch / 0.5, -1, 1);    // menanjak = terdorong ke kursi
+      const act = pose(PILOT, time);
       for (const [bone, base, name] of rest) {
         const head = name === 'Neck' || name === 'Head';
         e.set(
-          -g * (head ? 0.06 : 0.07) + 0.015 * Math.sin(time * 1.9) + dizzy * (head ? 0.3 : 0.08),   // kepala terkulai
-          head ? side * 0.22 + 0.12 * Math.sin(time * 0.7) : 0,   // menoleh ke arah belokan
-          side * (head ? 0.1 : 0.045),          // condong secukupnya: kepala tetap di dalam kanopi
+          -g * (head ? (g > 0 ? 0.05 : -0.02) : 0.07) + 0.015 * Math.sin(time * 1.9) + dizzy * (head ? 0.3 : 0.08)   // kepala terkulai
+            + (head ? 0.5 * act.pitch - 0.1 : 0),                                                     // -0.1: pandangan lurus ke depan
+          head ? side * 0.08 + 0.5 * act.yaw + 0.02 * Math.sin(time * 0.7) : 0,
+          side * (head ? 0.07 : 0.045) + (head ? 0.5 * act.roll : 0),          // condong secukupnya: kepala tetap di dalam kanopi
         );
         bone.quaternion.copy(base).multiply(q.setFromEuler(e));
       }
@@ -303,7 +310,8 @@ export function createAssets(scene, world, lighting) {
       // dudukan ~0.5, sandaran di x = 17.48 (kursi barat) / 19.47 (kursi timur)
       const west = p.yaw > 0;
       const x = west ? THREE.MathUtils.clamp(17.49 - back, p.x, 17.82) : THREE.MathUtils.clamp(19.46 + back, 19.13, p.x);
-      holder.position.set(x, 0.51 + 0.065 * full - 0.52 * full, p.z);
+      const away = p.model === 'commander' ? 0.025 : 0;        // komandan mundur sedikit: lengannya tidak menyentuh tepi meja saat menoleh
+      holder.position.set(x + away, 0.51 + 0.065 * full - 0.52 * full, p.z);
       holder.rotation.y = p.yaw;
       skeletons.push(holder);
       room.add(holder);

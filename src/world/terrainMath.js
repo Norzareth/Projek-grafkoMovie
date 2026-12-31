@@ -73,12 +73,19 @@ function valley(d, z) {
   return base * (0.6 + 0.62 * spur) + (ridged(x * 0.021, z * 0.021, 3) - 0.4) * 24 * smooth(20, 130, a);
 }
 
+/** 1 = gunung penuh, 0 = gurun. Kaki gunung melandai tidak rata ke gurun di depan dan ke samping, tidak terpotong lurus. */
+function foothill(d, z) {
+  const ad = Math.abs(d), s = d < 0 ? 5.2 : 1.7, n = fbm(ad * 0.0032 + s, z * 0.0016 + s, 3), out = smooth(90, 800, ad);
+  const front = 1 - smooth(EXIT[0] - out * (450 + 1100 * n), EXIT[1] - out * 420 * n, z);
+  return front * (1 - smooth(1500, 2700, ad + 700 * (n - 0.5)));
+}
+
 export function heightAt(x, z) {
   if (z >= EXIT[1]) return 0;                                     // gurun datar
   const d = x - floorCenter(z);
   let h = blend(z, (p) => valley(d, z + p.shift));
   h *= smooth(6, 60, Math.abs(x - riverX(z)) - 6);               // alur sungai
-  return Math.max(h, 0) * (1 - smooth(EXIT[0], EXIT[1], z));
+  return Math.max(h, 0) * foothill(d, z);
 }
 
 // ---------- warna ----------
@@ -87,7 +94,7 @@ export const SAND = [0.47, 0.34, 0.175];
 
 /** Warna RGB linear (0..1). normalY = komponen Y normal permukaan (1 = datar). */
 export function colorAt(h, normalY, x, z) {
-  const d = x - floorCenter(z), sand = smooth(290, 540, z);
+  const d = x - floorCenter(z), sand = Math.max(smooth(290, 540, z), 1 - smooth(0.05, 0.5, foothill(d, z)));
   return [0, 1, 2].map((i) => blend(z, (p) => partColor(h, normalY, curve(z + p.shift) + d, z + p.shift, sand)[i]));
 }
 function partColor(h, normalY, x, z, sand) {

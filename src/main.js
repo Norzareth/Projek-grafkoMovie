@@ -223,9 +223,9 @@ function frame() {
     const indoor = camera.position.x < INDOOR_X;
     // tema cahaya kamera manual mengikuti tempatnya, bukan potongan shot
     if (!directed && lighting.auto && indoor !== (lighting.presetName === 'indoor')) lighting.setPreset(indoor ? 'indoor' : 'golden', true);
-    if (!directed && ['radar', 'tactical'].includes(lighting.presetName)) lighting.setPreset('golden', true);
+    if (!directed && ['radar', 'tactical', 'awan'].includes(lighting.presetName)) lighting.setPreset('golden', true);
     world.canopyDust.update(time, !!shot.dust);
-    world.clouds.update(time, directed && !indoor && !shot.diorama);         // kubah awan menutup daratan, jadi khusus shot film
+    world.clouds.update(time, !indoor && !shot.diorama, camera);
     world.setLocation(indoor, !!shot.diorama);
     if (pod) world.jet.visible = false;             // kamera berada di dalam jet
     world.assets.animate(time, world.flight, indoor, dizzy);
