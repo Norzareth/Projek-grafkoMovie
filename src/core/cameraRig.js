@@ -333,6 +333,9 @@ export class CameraRig {
       tgt.lerp(this._tmp.copy(jet.position).add(new THREE.Vector3(...off)), w);
     }
 
+    // at: kamera mengarah ke jet (kamera diam: ke tempat jet pada waktu acuan)
+    if (ev.at) tgt.copy(shot.still ? this.world.flight(shot.anchor).pos : jet.position);
+
     // collision (sebelum orientasi diterapkan)
     const anchor = ev.type === 'euler' ? jet.position : tgt;
     this.collided = this.collisionEnabled ? this.solver.resolve(pos, anchor, shot.collision || 'full') : false;
@@ -353,6 +356,12 @@ export class CameraRig {
       cam.lookAt(tgt);
       cam.up.set(0, 1, 0);
       cam.rotateZ(ev.roll * D2R);
+      if (ev.at) {
+        // geser pandangan (yaw lalu pitch) supaya jet berada di titik layar at = [kiri..kanan, atas..bawah], 0..1
+        const half = Math.tan(ev.fov * D2R / 2);
+        cam.rotateY(Math.atan((2 * ev.at[0] - 1) * half * cam.aspect));
+        cam.rotateX(-Math.atan((1 - 2 * ev.at[1]) * half));
+      }
       this.lastTargetWorld.copy(tgt);
     }
 

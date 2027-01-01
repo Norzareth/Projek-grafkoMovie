@@ -23,12 +23,12 @@ Frame referensi ada di zip terpisah (frame-referensi.zip). Jangan dimasukkan ke 
 ## Bukti rubrik di timeline
 | Rubrik | Waktu |
 |---|---|
-| Zoom in/out | 0:35 - 0:42 (in), 1:01 - 1:04 (in), 0:33 - 0:35 (out), 1:19 (out); manual: Ctrl + scroll di fly cam |
-| Pitch, yaw, roll | 0:35 - 0:38 (satu putaran 360° menembus awan), 0:52 - 0:56 (miring kanan 85° lalu kiri 76°), 1:22 - 1:25 (berguling sampai terbalik), 1:25 (pitch -90°, jet menukik terbalik), 1:27 - 1:29 (berguling balik sampai tegak) |
+| Zoom in/out | 0:22 - 0:24 (in, jet membesar di depan bukit), 0:35 - 0:42 (in), 0:06 - 0:08 (out, jet mengecil), 0:33 - 0:35 (out); manual: Ctrl + scroll di fly cam |
+| Pitch, yaw, roll | 0:35 - 0:38 (satu putaran 360° menembus awan), 0:52 - 0:56 (miring kanan 85° lalu kiri 76°), 1:22 - 1:25 (berguling sampai terbalik), 1:25 (kamera tegak lurus dari atas, jet menukik terbalik), 1:39 (pitch ke atas mengikuti jet), 1:27 - 1:29 (berguling balik sampai tegak) |
 | Orbit rotate | 0:58 - 1:01 (satu putaran 360°), dan mode orbit (C, lalu T untuk putar otomatis) |
-| Collision | 0:43 (bounding box jet menyentuh lalu masuk gerbang radar: jet dan gerbang berubah hijau, timer mulai). Kamera film juga memakai collision dengan tanah; pada 1:16 kamera ditahan di atas tanah. Demo langsung: kamera manual (C / F) tertahan oleh tanah, gunung, jet, bangunan sasaran, dinding, meja, dan orang di ruang rapat |
+| Collision | 0:43 (bounding box jet menyentuh lalu masuk gerbang radar: jet dan gerbang berubah hijau, timer mulai). Kamera film juga memakai collision dengan tanah; pada 1:11 kamera ditahan di atas tanah saat jet lewat di atasnya. Demo langsung: kamera manual (C / F) tertahan oleh tanah, gunung, jet, bangunan sasaran, dinding, meja, dan orang di ruang rapat |
 | Ambient, diffuse, specular | tombol M memisahkan tiap komponen; specular paling jelas pada tuas dan sarung tangan 0:31 - 0:33 dan gunung radar 0:03, 0:42, 1:12, 1:20 |
-| Shadow | ruang rapat 0:00 (meja, kursi, orang di lantai), 0:09 dan 0:23 (bayangan jet dan lembah), 0:47 dan 1:02 (bayangan dinding lembah), 1:09 - 1:11 (bayangan jet di pasir) |
+| Shadow | ruang rapat 0:00 (meja, kursi, orang di lantai), 0:06 - 0:09 (bayangan jet di lereng), 0:47 (bayangan dinding lembah), 1:09 - 1:11 (bayangan jet di pasir) |
 | Transparency | kanopi 0:10 - 0:12, awan (bidang bertekstur) 0:33 - 0:42, uap air 0:06 dan 1:01, debu 1:09 - 1:20, 1:30, 1:53 |
 | Lighting tema | radar 0:03, 0:42, 1:05, 1:12, 1:20, 1:26, 1:40; awan 0:35 - 0:42, dusk 0:49 - 1:04, kokpit redup 0:31, 1:14, 1:31, 1:35, 1:37, 1:48, golden selebihnya |
 | Environment | bola langit bertekstur, kabut (fog), pantulan langit pada kaca, jet, dan air; berganti menurut tema, awan 0:35 - 0:42 |
@@ -39,7 +39,7 @@ Frame referensi ada di zip terpisah (frame-referensi.zip). Jangan dimasukkan ke 
 |---|---|
 | Camera transformation (eye, look-at, up; FOV; pivot; tilt; orbit) | keyframe `pos`, `target`, `roll`, `fov` di src/data/shots.js; dihitung di src/core/cameraRig.js |
 | Eye, look-at, sumbu UVN, dan proyeksi perspektif | layar bidik 1:32, 1:34, 1:49, 1:52 (src/main.js): eye = posisi jet, look-at = target, FOV tetap; target membesar saat jet mendekat, mengecil saat menjauh |
-| Zoom lewat FOV: d = O / tan(FOV/2) | shot 0:33, 0:35, 1:01, 1:19 |
+| Zoom lewat FOV: d = O / tan(FOV/2) | shot 0:06, 0:22, 0:33, 0:35; jarak kamera dari ukuran jet di layar: framed di src/data/shots.js |
 | Shading: ambient + diffuse (L.N) + specular (R.V) | MeshPhongMaterial (medan, radar, jet, pilot) + AmbientLight + DirectionalLight (src/world/lighting.js, diorama.js, assets.js); tombol M memisahkan tiap komponen |
 | Collision Box3: computeBoundingBox, applyMatrix4, intersectsBox, containsBox | gerbang radar 0:43 (src/world/diorama.js): menyentuh = jet hijau, seluruhnya di dalam = gerbang hijau. Kamera: CollisionSolver di src/core/cameraRig.js (Box3 untuk benda dan ruangan, bola untuk jet) |
 | Hemisphere, directional, point light dan shadow map | src/world/lighting.js; bayangan antar-gunung dihitung sekali saat loading (`createTerrainShade` di src/world/terrainMath.js), shadow map dipakai untuk jet, bangunan, dan ruang rapat |

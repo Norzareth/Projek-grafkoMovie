@@ -10,6 +10,7 @@
 //  collision: 'full' | 'ground' | 'none'
 //  lighting : 'golden' | 'noon' | 'awan' | 'dusk' | 'cockpit' | 'tactical' | 'radar' | 'indoor'
 //  mount    : true = kamera terpasang di badan jet, jadi horizon ikut miring saat jet berguling
+//  at       : key menentukan letak jet di layar; arah kamera dihitung dari situ (lihat framed)
 //  track    : [mulai, penuh, geser] kamera menoleh lalu mengikuti jet
 //  side     : close-up orang digeser dari tengah layar (meter)
 //  overlay  : HUD 2D di atas layar (time / gwarn / mfd)   fx: efek khusus (explosion)
@@ -21,6 +22,21 @@ const AS_SCOPE = 2.39;     // 0:00 - 0:33
 const AS_IMAX = 1.89;      // 0:33 - akhir
 const aspectAt = (t) => (t < 33.2 ? AS_SCOPE : AS_IMAX);
 const r = (x, y, z) => roomPos(x, y, z);
+
+// ---------- kamera yang membingkai jet ----------
+//  Tiap baris diukur dari video: [detik, [x, y] jet di layar (0..1), lebar sayap / lebar layar, [azimut, elevasi] kamera dari jet, fov, roll].
+//  azimut 0 = dari depan jet, 180 = dari belakang, -90 = dari kanan jet (hidung ke kanan layar). Jarak kamera dihitung dari ukuran jet di layar.
+//  anchor = kamera berdiri diam di dunia, diukur dari tempat jet pada detik itu (still: arahnya juga diam).
+const JET_SPAN = 11.8;
+function framed(start, shot, rows) {
+  const keys = rows.map(([time, at, size, [az, el], fov, roll = 0]) => {
+    const dist = JET_SPAN / (size * 2 * Math.tan(fov * Math.PI / 360) * aspectAt(start)), a = az * Math.PI / 180, e = el * Math.PI / 180;
+    return { t: time - start, at, pos: [dist * Math.cos(e) * Math.sin(a), dist * Math.sin(e), dist * Math.cos(e) * Math.cos(a)], fov, roll };
+  });
+  return { type: 'lookat', space: shot.anchor ? 'jetstart' : 'jetyaw', lighting: 'golden', collision: 'ground', shake: 0.5, ...shot, keys };
+}
+/** Kamera diam: satu posisi, hanya arah pandang yang mengikuti titik-titik layar. */
+const stand = (size, dir, fov, points) => points.map(([t, at]) => [t, at, size, dir, fov]);
 
 // ---------- template kamera ----------
 const T = {
@@ -49,71 +65,118 @@ const T = {
 
   // --- jet dari luar ---
   // jet miring 90 derajat, dilihat dari sisi atas badannya: jauh (dengan uap air), lalu dekat
-  knifeFar: (d) => ({ id: 'knife-far', name: 'Jet miring 90° (jauh)', type: 'lookat', space: 'jetyaw', lighting: 'golden', collision: 'full', shake: 0.6,
-    keys: [{ t: 0, pos: [-105, 6, 25], target: [0, 4, -9], roll: 0, fov: 20 },
-           { t: d, pos: [-105, 40, 5], target: [0, 0, 2], roll: 0, fov: 17 }] }),
-  knifeNear: (d) => ({ id: 'knife-near', name: 'Jet miring 90° (dekat)', type: 'lookat', space: 'jetyaw', lighting: 'golden', collision: 'ground', shake: 1.2,
-    keys: [{ t: 0, pos: [-38, 12, -2], target: [0, 0, -4], roll: 0, fov: 20 },
-           { t: d, pos: [-38, 12, 3], target: [0, -1, 1], roll: 0, fov: 20 }] }),
-  hillPass: (d) => ({ id: 'hill-pass', name: 'Jet kecil di depan perbukitan', type: 'lookat', space: 'jetyaw', lighting: 'golden', collision: 'full', shake: 0.3,
-    keys: [{ t: 0, pos: [-120, 34, 30], target: [0, 6, -14], roll: 0, fov: 34 },
-           { t: d, pos: [-105, 52, 6], target: [0, -2, 4], roll: 0, fov: 26 }] }),
-  rear: (d) => ({ id: 'rear', name: 'Jet dari belakang (afterburner)', type: 'lookat', space: 'jetyaw', lighting: 'golden', collision: 'ground', shake: 0.5,
-    keys: [{ t: 0, pos: [1.2, 5.4, -18.7], target: [0.3, -0.6, 0], roll: -4, fov: 26 },
-           { t: d, pos: [3.2, 7, -22], target: [-1, -1.5, 0], roll: -8, fov: 40, ease: 'inOut' }] }),
+  knifeFar: (d, a) => framed(a, { id: 'knife-far', name: 'Jet miring 90° menjauh (zoom out)', shake: 0.6 }, [
+    [5.88, [-0.08, -0.1], 0.42, [-95, 4], 12],
+    [6.2, [0.25, 0.5], 0.36, [-97, 5], 13],
+    [6.5, [0.43, 0.63], 0.27, [-100, 7], 15],
+    [6.8, [0.59, 0.55], 0.215, [-103, 9], 18],
+    [7.1, [0.645, 0.48], 0.175, [-105, 11], 21],
+    [7.7, [0.65, 0.54], 0.125, [-108, 14], 26],
+    [8.3, [0.55, 0.65], 0.1, [-110, 16], 31],
+    [8.85, [0.53, 0.64], 0.085, [-110, 17], 34],
+  ]),
+  knifeNear: (d, a) => framed(a, { id: 'knife-near', name: 'Jet miring 90° (dekat)', shake: 0.3 }, [
+    [8.83, [0.56, 0.52], 0.32, [-97, 12], 20],
+    [9.4, [0.52, 0.49], 0.33, [-96, 12], 20],
+    [10.0, [0.47, 0.5], 0.33, [-94, 12], 20],
+    [10.5, [0.49, 0.5], 0.33, [-92, 12], 20],
+  ]),
+  hillPass: (d, a) => framed(a, { id: 'hill-pass', name: 'Jet kecil di depan perbukitan (zoom in)', shake: 0.3, collision: 'full' }, [
+    [22.38, [0.335, 0.39], 0.023, [-72, 12], 46],
+    [22.9, [0.335, 0.44], 0.036, [-72, 12], 34],
+    [23.3, [0.355, 0.455], 0.046, [-72, 12], 28],
+    [23.7, [0.32, 0.375], 0.056, [-72, 12], 24],
+    [24.1, [0.29, 0.33], 0.069, [-72, 12], 21],
+    [24.71, [0.36, 0.39], 0.088, [-72, 12], 18],
+  ]),
+  rear: (d, a) => framed(a, { id: 'rear', name: 'Jet dari belakang, afterburner (zoom out)', shake: 0.5 }, [
+    [33.21, [0.47, 0.12], 1.209, [180, 7], 14],
+    [33.6, [0.46, 0.15], 1.116, [180, 8], 15],
+    [33.9, [0.46, 0.17], 1.023, [180, 8], 16.5],
+    [34.2, [0.47, 0.22], 0.911, [180, 9], 18.5],
+    [34.5, [0.43, 0.28], 0.856, [180, 9], 19.5],
+    [34.8, [0.36, 0.34], 0.837, [180, 10], 20],
+    [35.04, [0.36, 0.38], 0.818, [180, 10], 20.5],
+  ]),
   // jet muncul dari lembah, mendekat, miring kiri-kanan, lalu lewat di atas kamera
-  valley: (d) => ({ id: 'valley', name: 'Jet meliuk keluar dari lembah', type: 'lookat', space: 'jetstart', lighting: 'dusk', collision: 'ground', shake: 0.7, track: [0.8, 1.5],
-    keys: [{ t: 0, pos: [-75, -4, 513], target: [-9, 8, 96], roll: 0, fov: 18 },
-           { t: 0.9, pos: [-75, -4, 513], target: [-9, 8, 96], roll: 0, fov: 11, ease: 'inOut' },
-           { t: 1.6, pos: [-75, -4, 513], target: [-9, 8, 96], roll: 0, fov: 8.5 },
-           { t: 2.4, pos: [-75, -4, 513], target: [-9, 8, 96], roll: 0, fov: 4.8 },
-           { t: d, pos: [-75, -4, 513], target: [-9, 8, 96], roll: 0, fov: 4.2 }] }),
+  valley: (d, a) => framed(a, { id: 'valley', name: 'Jet meliuk keluar dari lembah', anchor: 63.9, lighting: 'dusk', shake: 0.7 }, [
+    ...stand(0.75, [0, -10], 5.5, [[61.08, [0.53, 1.35]], [61.5, [0.53, 0.85]], [61.9, [0.57, 0.57]], [62.2, [0.615, 0.42]], [62.5, [0.62, 0.43]], [62.8, [0.74, 0.6]], [63.1, [0.74, 0.64]], [63.4, [0.64, 0.7]], [63.7, [0.45, 0.72]], [63.9, [0.37, 0.55]], [64.1, [0.2, 0.15]], [64.25, [-0.05, -0.1]]]),
+  ]),
   // Orbit 360° mengelilingi jet di dalam lembah. Tidak ada di video; ditambahkan untuk rubrik Orbit Rotate.
   orbit: (d) => ({ id: 'orbit', name: 'Orbit 360° mengelilingi jet', type: 'orbit', space: 'jetyaw', lighting: 'dusk', collision: 'full', shake: 0.1,
     keys: [{ t: 0, angle: 180, radius: 34, height: 6, target: [0, 0.5, 1], roll: 0, fov: 34 },
            { t: d, angle: 540, radius: 20, height: 9, target: [0, 0.5, 1], roll: 0, fov: 34 }] }),
-  ridge: (d) => ({ id: 'ridge', name: 'Sapuan lereng, jet muncul di balik bukit', type: 'lookat', space: 'jetstart', lighting: 'golden', collision: 'ground', shake: 0.8, track: [0.25, 0.85, [0, -24, 0]],
-    keys: [{ t: 0, pos: [120, -120, 60], target: [-160, -215, 210], roll: 0, fov: 26 },
-           { t: d, pos: [120, -120, 60], target: [-60, -150, 260], roll: 0, fov: 26 }] }),
-  headOn: (d) => ({ id: 'head-on', name: 'Jet dari depan bawah', type: 'lookat', space: 'jetyaw', lighting: 'golden', collision: 'ground', shake: 1.4,
-    keys: [{ t: 0, pos: [0, -3, 33], target: [0, -1, 0], roll: 0, fov: 24 },
-           { t: d, pos: [2, 4, 82], target: [-1, -3, 0], roll: 0, fov: 24 }] }),
-  desertSide: (d) => ({ id: 'desert-side', name: 'Terbang rendah di gurun', type: 'lookat', space: 'jetyaw', lighting: 'golden', sunElev: 62, sunAzim: 312, shadowRange: 120, collision: 'ground', shake: 0.4,
-    keys: [{ t: 0, pos: [-150, 74, 120], target: [0, -4, 4], roll: 0, fov: 11 },
-           { t: d, pos: [-150, 68, 96], target: [0, -4, -5], roll: 0, fov: 11 }] }),
-  desertWide: (d) => ({ id: 'desert-wide', name: 'Jet mendekat rendah (wide)', type: 'lookat', space: 'jetstart', lighting: 'golden', collision: 'ground', shake: 0,
-    keys: [{ t: 0, pos: [3, -8, 150], target: [0, 1, 0], roll: 0, fov: 22 },
-           { t: d, pos: [3, -8, 150], target: [0, 2, 0], roll: 0, fov: 22 }] }),
-  pullUp: (d) => ({ id: 'pull-up', name: 'Jet mulai menanjak (belakang)', type: 'lookat', space: 'jetyaw', lighting: 'golden', collision: 'ground', shake: 1,
-    keys: [{ t: 0, pos: [0, -2, -34], target: [0, -4, 0], roll: 0, fov: 17 },
-           { t: d, pos: [0, -4, -40], target: [0, -2, 0], roll: 0, fov: 18 }] }),
-  dustRing: (d) => ({ id: 'dust-ring', name: 'Cincin debu di gurun (wide)', type: 'lookat', space: 'jetstart', lighting: 'golden', collision: 'ground', shake: 0,
-    keys: [{ t: 0, pos: [0, -40, -330], target: [0, -11, 0], roll: 0, fov: 32 },
-           { t: d, pos: [0, -40, -330], target: [0, 30, 0], roll: 0, fov: 40 }] }),
-  climb: (d) => ({ id: 'climb', name: 'Jet menanjak dan berguling', type: 'lookat', space: 'jetyaw', lighting: 'golden', collision: 'ground', shake: 1,
-    keys: [{ t: 0, pos: [15, -14, -30], target: [0, 1, 0], roll: 0, fov: 27 },
-           { t: d, pos: [8, -26, -34], target: [0, -8, 0], roll: 0, fov: 27, ease: 'inOut' }] }),
-  climbFront: (d) => ({ id: 'climb-front', name: 'Jet menanjak ke arah kamera, debu di belakang', type: 'lookat', space: 'jetyaw', lighting: 'golden', collision: 'ground', shake: 0.5,
-    keys: [{ t: 0, pos: [2, 74, 40], target: [0, 9, 0], roll: 0, fov: 22 },
-           { t: d, pos: [1, 24, 21], target: [0, 4, 0], roll: 0, fov: 30, ease: 'in' }] }),
-  climbSide: (d) => ({ id: 'climb-side', name: 'Jet berguling saat menanjak', type: 'lookat', space: 'jetyaw', lighting: 'golden', collision: 'ground', shake: 0.6,
-    keys: [{ t: 0, pos: [44, 24, -14], target: [0, 1, 5], roll: 0, fov: 32 },
-           { t: d, pos: [56, 9, -20], target: [0, 5, 3], roll: 0, fov: 30 }] }),
+  ridge: (d) => ({ id: 'ridge', name: 'Jet lewat di atas lereng', type: 'lookat', space: 'jetstart', anchor: 66.54, lighting: 'golden', collision: 'ground', shake: 0.8,
+    keys: [[0, [0.66, 0.44], -98], [0.5, [0.6, 0.47], -96], [d, [0.52, 0.48], -92]]
+      .map(([t, at, y]) => ({ t, at, pos: [468, y, -188], roll: 0, fov: 9 })) }),
+  headOn: (d, a) => framed(a, { id: 'tail-away', name: 'Jet menjauh, dari belakang', shake: 1.4 }, [
+    [67.67, [0.45, -1.3], 1.5, [180, -40], 14],
+    [67.95, [0.45, 0.06], 1.25, [180, -14], 14],
+    [68.2, [0.39, 0.43], 1, [180, -9], 14],
+    [68.5, [0.42, 0.4], 0.92, [180, -7], 14],
+    [68.8, [0.5, 0.56], 0.82, [180, -5], 14],
+    [69.21, [0.5, 0.58], 0.74, [180, -4], 14],
+  ]),
+  desertSide: (d, a) => framed(a, { id: 'desert-side', name: 'Terbang rendah di gurun', sunElev: 62, sunAzim: 312, shadowRange: 120, shake: 0.4 }, [
+    [69.2, [0.435, 0.43], 0.074, [-50, 15], 20],
+    [69.8, [0.475, 0.49], 0.088, [-50, 15], 20],
+    [70.3, [0.475, 0.48], 0.097, [-50, 15], 20],
+    [70.8, [0.635, 0.52], 0.114, [-50, 15], 20],
+    [71.17, [0.79, 0.55], 0.134, [-50, 15], 20],
+  ]),
+  desertWide: (d, a) => framed(a, { id: 'desert-wide', name: 'Jet lewat di atas kamera (wide)', anchor: 71.3, still: true, shake: 0 }, [
+    ...stand(0.15, [0, -14], 31, [[71.17, [0.49, 0.5]], [71.9, [0.49, 0.5]]]),
+  ]),
+  pullUp: (d, a) => framed(a, { id: 'pull-up', name: 'Jet mulai menanjak (belakang)', shake: 1 }, [
+    [75.17, [0.52, 0.5], 1, [180, -14], 14],
+    [75.4, [0.5, 0.46], 0.94, [180, -18], 14],
+    [75.55, [0.49, 0.32], 0.9, [180, -19], 14],
+    [75.7, [0.47, 0.08], 0.84, [180, -19], 14],
+    [75.96, [0.49, -0.12], 0.76, [180, -19], 14],
+  ]),
+  dustRing: (d, a) => framed(a, { id: 'dust-ring', name: 'Cincin debu di gurun (wide)', anchor: 76.3, shake: 0 }, [
+    ...stand(0.08, [180, -9], 24, [[75.96, [0.5, 0.52]], [76.3, [0.5, 0.43]], [76.7, [0.51, 0.33]], [77.1, [0.5, 0.2]], [77.42, [0.515, 0.09]]]),
+  ]),
+  climb: (d, a) => framed(a, { id: 'climb', name: 'Jet menanjak dan berguling', shake: 1 }, [
+    [77.42, [0.49, 0.48], 0.67, [166, -18], 20, -12],
+    [77.55, [0.55, 0.54], 0.65, [166, -18], 20, -12],
+    [77.8, [0.67, 0.64], 0.6, [168, -18], 20, -10],
+    [78.1, [0.61, 0.32], 0.57, [170, -20], 20, -8],
+    [78.4, [0.6, 0.09], 0.55, [174, -22], 20, -4],
+    [78.83, [0.45, -0.04], 0.55, [178, -24], 20, 0],
+  ]),
+  climbFront: (d, a) => framed(a, { id: 'climb-front', name: 'Jet menanjak ke arah kamera, debu di belakang', anchor: 80, shake: 0.5 }, [
+    ...stand(0.34, [0, 62], 20, [[78.83, [0.505, 0.42]], [78.95, [0.505, 0.44]], [79.3, [0.51, 0.48]], [79.7, [0.505, 0.55]], [80, [0.485, 0.72]], [80.25, [0.49, 1.2]], [80.32, [0.49, 1.45]]]),
+  ]),
+  climbSide: (d, a) => framed(a, { id: 'climb-side', name: 'Jet berguling saat menanjak', shake: 0.6 }, [
+    [81.57, [0.68, 0.55], 0.195, [90, 35], 28],
+    [81.9, [0.68, 0.6], 0.195, [90, 27], 28],
+    [82.2, [0.62, 0.73], 0.19, [90, 12], 28],
+    [82.5, [0.6, 0.7], 0.17, [90, 7], 28],
+    [82.75, [0.53, 0.55], 0.14, [90, 6], 28],
+  ]),
   // tepat di atas jet yang menukik terbalik (perutnya terlihat); hidung mengarah ke bawah layar
-  topDown: (d) => ({ id: 'top-down', name: 'Jet menukik, dari atas (pitch -90°)', type: 'euler', space: 'jetyaw', lighting: 'golden', collision: 'ground', shake: 0.6,
-    keys: [{ t: 0, pos: [0, 30, 1], rot: [-90, 180, 6], fov: 40, ease: 'in' },
-           { t: d, pos: [2, 120, 24], rot: [-90, 180, -4], fov: 40 }] }),
+  topDown: (d, a) => framed(a, { id: 'top-down', name: 'Jet menukik, dari atas (pitch -90°)', shake: 0.6 }, [
+    [84.96, [0.43, 0.52], 0.334, [0, 88], 40, 6],
+    [85.3, [0.5, 0.39], 0.264, [0, 88], 40, 4],
+    [85.6, [0.53, 0.29], 0.189, [0, 88], 40, 2],
+    [85.9, [0.5, 0.39], 0.141, [0, 88], 40, -1],
+    [86.1, [0.49, 0.43], 0.128, [0, 88], 40, -3],
+  ]),
   // di bawah perut jet: dua bom lepas ke arah target
   bombs: (d) => ({ id: 'bombs', name: 'Bom dilepas (dari bawah jet)', type: 'lookat', space: 'jet', mount: true, near: 0.5, lighting: 'golden', collision: 'none', shake: 1,
-    keys: [{ t: 0, pos: [0, -2.7, -11], target: [0, -5.2, 2], roll: 0, fov: 62 },
-           { t: d, pos: [0, -2.7, -11], target: [0, -5.6, 2], roll: 0, fov: 62 }] }),
-  levelOff: (d) => ({ id: 'level-off', name: 'Jet menarik naik di atas gurun', type: 'lookat', space: 'jetstart', lighting: 'golden', collision: 'ground', shake: 0.8, track: [0, 0],
-    keys: [{ t: 0, pos: [0, 24, 78], target: [0, 0, 0], roll: 0, fov: 13 },
-           { t: d, pos: [0, 34, 78], target: [0, 0, 0], roll: 0, fov: 36 }] }),
-  desertFar: (d) => ({ id: 'desert-far', name: 'Gurun luas, jet titik kecil di langit', type: 'lookat', space: 'jetstart', lighting: 'golden', collision: 'ground', shake: 0,
-    keys: [{ t: 0, pos: [-30, -150, -680], target: [0, -20, 0], roll: 0, fov: 28 },
-           { t: d, pos: [-30, -150, -680], target: [0, 110, 0], roll: 0, fov: 28 }] }),
-
+    keys: [{ t: 0, pos: [0, -2.35, -7.1], target: [0, -2, 2], roll: 0, fov: 75 },
+           { t: d, pos: [0, -2.35, -7.1], target: [0, -2.1, 2], roll: 0, fov: 75 }] }),
+  levelOff: (d, a) => framed(a, { id: 'level-off', name: 'Jet menarik naik di atas gurun', shake: 0.8 }, [
+    [98.46, [0.47, 0.45], 0.6, [0, 15], 30],
+    [98.6, [0.47, 0.46], 0.6, [0, 14], 30],
+    [98.75, [0.455, 0.45], 0.6, [0, 11], 30],
+    [98.9, [0.46, 0.37], 0.58, [0, 6], 30],
+    [99.1, [0.46, 0.1], 0.57, [0, -2], 30],
+  ]),
+  desertFar: (d, a) => framed(a, { id: 'desert-far', name: 'Gurun luas, jet titik kecil di langit (tilt up)', anchor: 99.25, shake: 0 }, [
+    ...stand(0.02, [180, -3], 26, [[99.08, [0.49, 0.06]], [99.25, [0.49, 0.15]], [99.5, [0.5, 0.29]], [99.8, [0.5, 0.325]], [100.2, [0.49, 0.41]], [100.5, [0.49, 0.45]]]),
+  ]),
   // --- kokpit ---
   pilotClose: (d, o = {}) => ({ id: 'pilot-close', name: 'Close-up wajah pilot', type: 'lookat', space: 'jet', mount: true, lighting: o.light ?? 'golden', collision: 'none', shake: o.shake ?? 0.15,
     keys: [{ t: 0, pos: [0.05, 0.63, 4.82], target: [0.01, 0.55, 4.2], roll: 0, fov: (o.fov ?? 24) + 10 },
@@ -149,7 +212,7 @@ const T = {
   explosion: (d) => ({ id: 'explosion', name: 'Bom mengenai bangunan sasaran', type: 'lookat', space: 'world', lighting: 'golden', collision: 'ground', shake: 0.8,
     fx: { type: 'explosion', at: 0.42 },
     keys: [{ t: 0, pos: [TARGET[0] - 34, TARGET[1] + 9, TARGET[2] - 74], target: [TARGET[0] - 30, TARGET[1] + 95, TARGET[2]], roll: 0, fov: 40 },
-           { t: 0.2, pos: [TARGET[0] - 34, TARGET[1] + 9, TARGET[2] - 74], target: [TARGET[0] - 26, TARGET[1] + 78, TARGET[2]], roll: 0, fov: 40, ease: 'inOut' },
+           { t: 0.2, pos: [TARGET[0] - 34, TARGET[1] + 9, TARGET[2] - 74], target: [TARGET[0] - 14, TARGET[1] + 60, TARGET[2]], roll: 0, fov: 40, ease: 'inOut' },
            { t: 0.44, pos: [TARGET[0] - 34, TARGET[1] + 9, TARGET[2] - 74], target: [TARGET[0] - 8, TARGET[1] + 14, TARGET[2]], roll: 0, fov: 42, ease: 'out' },
            { t: d, pos: [TARGET[0] - 34, TARGET[1] + 9, TARGET[2] - 74], target: [TARGET[0] - 4, TARGET[1] + 17, TARGET[2]], roll: 0, fov: 44 }] }),
 };
@@ -168,7 +231,7 @@ const PLAN = [
   [0, 0.92, T.roomWide], [0.92, 2.58, near(T.closeW, 0.12)],
   [2.58, 4.08, (d) => T.diorama(d, { scene: 'map', from: 0.3, to: 0.35, sun: [30, 150], cam: [[-10, 330, 215], [30, 318, 205], [10, 0, 8]], roll: -4, fov: 42 })],
   [4.08, 5.92, near(T.closeS, 0.15)],
-  [5.92, 8.72, T.knifeFar], [8.72, 10.5, T.knifeNear], [10.5, 12.25, (d) => T.pilotClose(d, { shake: 0.5 })],
+  [5.92, 8.83, T.knifeFar], [8.83, 10.5, T.knifeNear], [10.5, 12.25, (d) => T.pilotClose(d, { shake: 0.5 })],
   [12.25, 13.67, near(T.closeN, -0.15)], [13.67, 15.25, T.closeW], [15.25, 17, near(T.closeE, -0.12)], [17, 17.83, T.closeN],
   [17.83, 19.25, near(T.closeS, 0.1)], [19.25, 20.42, T.closeN], [20.42, 21.67, near(T.closeW, -0.12)], [21.67, 22.42, T.closeE],
   [22.42, 24.75, T.hillPass],
@@ -187,10 +250,10 @@ const PLAN = [
   [61.07, 64.32, T.valley],
   [64.32, 65.57, time([0, '-00:40.45', WHITE, true])],
   [65.57, 66.57, (d) => T.diorama(d, { scene: 'cross', from: 0.19, to: 0.235, sun: [34, -110], cam: [[-60, 430, 370], [-56, 422, 362], [-56, 0, -10]], fov: 42 })],
-  [66.57, 67.9, T.ridge], [67.9, 69.23, T.headOn], [69.23, 71.23, T.desertSide], [71.23, 71.9, T.desertWide],
+  [66.57, 67.67, T.ridge], [67.67, 69.2, T.headOn], [69.2, 71.17, T.desertSide], [71.17, 71.9, T.desertWide],
   [71.9, 73.4, (d) => T.diorama(d, { scene: 'wall', from: 0.33, to: 0.385, sun: [48, -92], cam: [[185, 54, 400], [60, 54, 420], [22, 74, -60]], fov: 44 })],
-  [73.4, 74.4, (d) => T.pilotClose(d, { fov: 30 })], [74.4, 75.23, T.hand], [75.23, 75.98, T.pullUp], [75.98, 77.48, T.dustRing],
-  [77.48, 78.9, T.climb], [78.9, 80.32, T.climbFront],
+  [73.4, 74.4, (d) => T.pilotClose(d, { fov: 30 })], [74.4, 75.23, T.hand], [75.23, 75.98, T.pullUp], [75.98, 77.42, T.dustRing],
+  [77.42, 78.83, T.climb], [78.83, 80.32, T.climbFront],
   [80.32, 81.57, (d) => T.diorama(d, { scene: 'wall', from: 0.63, to: 0.675, sun: [30, 32], cam: [[-310, 318, 96], [-280, 304, 96], [0, 140, -58]], fov: 37 })],
   [81.57, 82.73, T.climbSide], [82.73, 84.98, (d) => T.frontRoll(d, { light: 'golden' })], [84.98, 86.15, T.topDown],
   [86.15, 87.15, (d) => T.diorama(d, { scene: 'bowl', from: 0.425, to: 0.445, sun: [42, -62], cam: [[-50, 62, 480], [-46, 60, 472], [64, 112, 0]], roll: -3, fov: 42 })],
@@ -198,7 +261,7 @@ const PLAN = [
   [88.73, 89.9, (d) => T.pilotClose(d, { fov: 34, shake: 0.8 })], [89.9, 90.9, T.canopyDust], [90.9, 91.57, (d) => T.pilotClose(d, { fov: 28 })], [91.57, 92.57, T.handNear],
   [92.57, 93.65, mfd()], [93.65, 94.07, (d) => T.pilotClose(d, { fov: 32 })], [94.07, 95.07, mfd()], [95.07, 95.57, T.hand],
   [95.57, 96.4, T.bombs], [96.4, 96.9, (d) => T.pilotClose(d, { fov: 30 })], [96.9, 97.32, T.handNear], [97.32, 98.2, T.hand],
-  [98.2, 99.23, T.levelOff], [99.23, 100.57, T.desertFar],
+  [98.2, 99.08, T.levelOff], [99.08, 100.57, T.desertFar],
   [100.57, 102.73, (d) => T.diorama(d, { scene: 'bowl', from: 0.765, to: 0.79, sun: [42, -62], cam: [[20, 235, 330], [-70, 262, 450], [-44, 82, -30]], roll: -4, fov: 42 })],
   [102.73, 103.9, time([0, '-00:07.48', WHITE, true])],
   [103.9, 105.98, near(T.closeS, -0.18)],
@@ -215,7 +278,7 @@ let cursor = 0;
 for (const [a, b, make] of PLAN) {
   if (a !== cursor) console.warn(`[shots] celah/tumpang tindih pada ${cursor}s -> ${a}s`);
   const d = b - a;
-  const s = make(d);
+  const s = make(d, a);
   s.duration = d;
   s.id = `${s.id}@${a}`;
   s.name = `${s.name} (${fmt(a)} – ${fmt(b)})`;

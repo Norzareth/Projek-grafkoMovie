@@ -180,7 +180,7 @@ function frame() {
       if (time >= director.total) time = 0;
     }
 
-    world.updateJet(time, director.evaluate(time).shot);
+    world.updateJet(time, director.evaluate(time).shot, rig.mode === 'directed');
     world.updateCanopy(dt);
     const info = rig.update(dt, time);
 
