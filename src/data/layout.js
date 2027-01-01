@@ -24,6 +24,6 @@ export const PEOPLE = [
 export const SEAT_HEIGHT = 1;
 
 // Titik target ledakan: dasar ngarai di sepanjang jalur terbang.
-const TZ = 2500;
+const TZ = 3700;
 const TX = floorCenter(TZ);
 export const TARGET = [TX, heightAt(TX, TZ), TZ];

@@ -210,13 +210,13 @@ function frame() {
     if (pod) {
       const eye = world.flight(time).pos, away = time > 100;                 // away: jet sudah menanjak pergi (lensa dizoom)
       const dist = eye.distanceTo(_target.set(...TARGET));
-      const miss = away ? 0.1 * Math.max(0, dist - 1000) : -0.26 * Math.max(0, dist - 270);   // makin jauh, target makin lepas dari tengah crosshair
+      const miss = away ? 0.07 * Math.max(0, dist - 1960) : -0.16 * Math.max(0, dist - 1380);   // makin jauh, target makin lepas dari tengah crosshair
       camera.position.copy(eye);
       camera.up.set(0, 1, 0);
       _right.subVectors(_target, eye).cross(camera.up).normalize();          // sumbu U kamera: tegak lurus arah pandang N dan up V
       _target.addScaledVector(_right, -miss);
       camera.lookAt(_target);
-      camera.fov = away ? 14.4 : 52;
+      camera.fov = away ? 7.8 : 11.5;
       camera.updateProjectionMatrix();
       sight = { dist, height: eye.y - TARGET[1], miss };
     }
@@ -228,6 +228,7 @@ function frame() {
     world.canopyDust.update(time, !!shot.dust);
     world.clouds.update(time, !indoor && !shot.diorama, camera);
     world.setLocation(indoor, !!shot.diorama);
+    if (pod) world.highlightTarget(true);
     if (pod) world.jet.visible = false;             // kamera berada di dalam jet
     world.assets.animate(time, world.flight, indoor, dizzy);
     world.assets.setGlassVisible(!shot.id?.startsWith('hand'));

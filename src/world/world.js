@@ -30,11 +30,11 @@ const FLIGHT = [
   // 1:11 terbang rendah dan datar di gurun, baru menanjak setelah tuas ditarik (1:15)
   [71.2,785,9,0,0],[71.9,877,9,0,0],[74.4,1192,11,0,0],[75.15,1280,12,0,0],[75.4,1306,15,0,0],[75.7,1330,34,0,0],[76.0,1348,60,0,0],[76.7,1395,106,0,0],
   // 1:17 menanjak, miring, lalu terbalik melewati puncak (1:24)
-  [77.48,1455,152,30,0],[78.2,1510,205,14,0],[78.9,1560,285,2,0],[80.3,1640,415,0,0],[81.57,1715,515,-30,0],[82.7,1800,590,-78,0],[83.3,1835,614,-114,0],[83.9,1862,629,-166,0],[84.3,1878,632,-180,0],[84.98,1902,620,-180,0],
+  [77.48,1455,152,30,0],[78.2,1520,235,14,0],[78.9,1605,380,2,0],[80.3,1795,705,0,0],[81.57,1940,1080,-30,0],[82.7,2070,1270,-78,0],[83.3,2115,1370,-114,0],[83.9,2150,1440,-166,0],[84.3,2170,1475,-180,0],[84.98,2195,1480,-180,0],
   // 1:25 menukik dalam keadaan terbalik, 1:27 berguling balik sampai tegak (1:29) ke arah target, melepas bom (1:36), menarik naik (1:38)
-  [85.2,1910,612,-180,0],[86.15,1945,556,-180,0],[86.9,1973,519,-158,0],[87.15,1987,505,-144,0],[87.95,2032,465,-80,0],[88.1,2040,457,-66,0],[88.7,2070,430,-8,0],[89.9,2128,360,2,0],[93.6,2267,240,0,0],[96.4,2368,170,0,0],[97.9,2440,108,0,0],[98.45,2475,94,0,0],[99.1,2512,122,0,0],
+  [85.2,2203,1474,-180,0],[86.15,2245,1425,-180,0],[86.9,2285,1390,-158,0],[87.15,2298,1378,-144,0],[87.95,2340,1340,-80,0],[88.1,2348,1333,-66,0],[88.7,2378,1307,-8,0],[89.9,2440,1255,2,0],[92.6,2590,1130,0,0],[93.6,2662,1095,0,0],[96.4,2870,1015,0,0],[97.9,2985,965,0,0],[98.45,3025,950,0,0],[99.1,3065,978,0,0],
   // 1:40 menanjak tajam menjauhi target
-  [100.57,2575,320,0,0],[103.9,2800,520,0,0],[105.5,2950,640,0,0],[107.4,3070,682,0,0],[108.6,3150,708,0,0],[110,3225,810,2,0],[113,3400,1190,0,0],[118,3700,1750,0,0],
+  [100.57,3150,1170,0,0],[103.9,3550,1450,0,0],[105.5,3800,1600,0,0],[107.4,4130,1660,0,0],[108.6,4330,1690,0,0],[110,4560,1810,2,0],[113,5000,2200,0,0],[118,5700,2800,0,0],
 ];
 // putaran di 0:36 selesai pada -360: baris sebelumnya digeser satu putaran supaya sudutnya menyambung ke 0
 for (const k of FLIGHT) k[3] += k[0] < 41 ? 360 : 0;
@@ -358,12 +358,19 @@ export function createWorld(scene, lighting) {
     helpers.forEach((h) => { h.visible = controls.skeleton; });
   }
 
+  /** Layar bidik: bangunan sasaran menyala supaya kontras, dan digambar di atas lapisan lingkaran tanah yang dari jauh menutupinya. Dimatikan lagi tiap frame di updateJet. */
+  function highlightTarget(on) {
+    bunker.material.emissive.setScalar(on ? 8 : 0);
+    Object.assign(bunker.material, { polygonOffset: on, polygonOffsetFactor: -6, polygonOffsetUnits: -400 });
+  }
+
   function updateJet(time, shot, directed) {
     const st = stateAt(time, shot);
     jet.position.copy(st.pos);
     jet.quaternion.copy(st.quat);
     updateRig(time, shot);
     bunker.visible = time < HIT;
+    highlightTarget(false);
     bombs.update(time, directed);
     jet.updateMatrixWorld(true);
   }
@@ -454,6 +461,7 @@ export function createWorld(scene, lighting) {
     flight: stateAt,
     diorama,
     downdraft,
+    highlightTarget,
     groundY: heightAt,
     solids,
     ROOM_BOX,
