@@ -1,24 +1,19 @@
 import * as THREE from 'three';
-import { heightAt, floorCenter, colorAt, riverX, SAND } from './terrainMath.js';
+import { parts, canyon, heightAt, farGeometry, floorCenter, floorLevel, riverX, riverY } from './terrainMath.js';
 import { createAssets } from './assets.js';
 import { createExplosion } from '../fx/explosion.js';
 import { TARGET, PEOPLE, roomPos } from '../data/layout.js';
 import { createDiorama } from './diorama.js';
 import { createBombs, HIT } from '../fx/bombs.js';
 import { createVapor } from '../fx/vapor.js';
-import { createScenery, rangeHeight } from './scenery.js';
 import { createDowndraft } from '../fx/downdraft.js';
 import { createClouds } from './clouds.js';
 import { createCanopyDust } from '../fx/canopyDust.js';
-import { createVegetation, groundTexture } from './vegetation.js';
+import { groundTexture } from './groundTexture.js';
 
 // ===================== PENGATURAN =====================
-// Baris/kolom mesh terrain: [dari, sampai, jarak]. Rapat di lembah, renggang di kejauhan.
-const ROWS = [[-7200, -5800, 50], [-5800, 580, 9.5], [580, 2800, 90]];      // sepanjang z
-const COLS = [[-2800, -700, 35], [-700, 700, 10], [700, 2800, 35]];           // jarak dari dasar lembah
-const CHUNK = 30;           // sisi petak terrain dalam kotak grid (untuk culling)
+const TILE = 700;           // sisi petak terrain (untuk culling)
 const DETAIL = 90;          // ukuran ubin tekstur bintik tanah (unit)
-const WATER_Y = 2.2;
 // [detik, z, tinggi, roll (derajat), geser samping]
 // Satu jalur tanpa putus dari awal sampai akhir: potongan film hanya berganti kamera, jet tidak pernah meloncat.
 // roll +: miring kanan (sayap kanan turun), 180: terbalik. Sudut mengikuti video referensi.
@@ -30,7 +25,7 @@ const FLIGHT = [
   // 0:46 menyusuri lembah: miring kanan 85, membalik ke kiri di 0:54, lalu meliuk
   [46.8,-1920,165,3,0],[48.8,-1750,160,12,0],[49.6,-1680,158,18,0],[50.6,-1590,155,34,0],[51.6,-1500,152,52,0],[52.4,-1430,150,84,4],[54.15,-1260,150,80,4],[54.45,-1232,150,8,0],[54.8,-1200,150,-76,-4],[56.4,-1050,152,-70,-4],[56.9,-1000,153,-20,0],[57.4,-955,155,8,0],[57.6,-936,155,48,0],[59.3,-780,158,58,4],[60.0,-715,160,-30,0],[60.55,-665,160,-22,0],[61.07,-615,150,62,0],[61.5,-570,140,80,0],[62.0,-520,145,82,0],[62.4,-480,156,74,0],[63.0,-415,172,40,0],[63.3,-382,178,2,0],[63.6,-348,182,-36,0],[64.0,-302,184,-66,0],[64.32,-265,187,-78,0],
   // 1:06 melewati bukit terakhir, lalu turun ke gurun
-  [64.9,-190,208,-30,0],[65.6,-87,248,0,0],[66.57,60,285,12,0],[67.9,262,180,0,0],[68.6,382,108,0,0],[69.23,492,44,2,0],[69.8,582,23,0,0],[70.4,672,19,0,0],
+  [64.9,-190,208,-30,0],[65.6,-87,248,0,0],[66.57,60,285,12,0],[67.9,262,180,0,0],[68.6,382,108,0,0],[69.23,492,58,2,0],[69.8,582,33,0,0],[70.4,672,21,0,0],
   // 1:11 terbang rendah dan datar di gurun, baru menanjak setelah tuas ditarik (1:15)
   [71.2,785,19,0,0],[71.9,877,19,0,0],[74.4,1192,19,0,0],[75.15,1280,19,0,0],[75.4,1309,22,0,0],[76.0,1368,42,0,0],[76.7,1422,95,0,0],
   // 1:17 menanjak, miring, lalu terbalik melewati puncak (1:24)
@@ -54,7 +49,7 @@ function keyAt(t) {
     return (2*u3-3*u2+1)*p1[k] + (u3-2*u2+u)*m1 + (-2*u3+3*u2)*p2[k] + (u3-u2)*m2;
   });
   const [z, alt, roll, side] = v;
-  return [THREE.MathUtils.lerp(floorCenter(z), TARGET[0], THREE.MathUtils.smoothstep(z, 500, 1200)) + side, alt, z, roll];
+  return [floorCenter(z) + side, floorLevel(z) + alt, z, roll];
 }
 
 // ---------- jalur terbang dengan bobot ----------
@@ -156,79 +151,51 @@ function buildJet(lighting) {
   return { group: g, canopyPivot, canopy, canopyMat };
 }
 
-// ---------- terrain: lembah V (prosedural) ----------
-const steps = (parts) => parts.flatMap(([a, b, d], k) => Array.from({ length: Math.round((b - a) / d) + (k === parts.length - 1 ? 1 : 0) }, (_, i) => a + i * d));
-
+// ---------- terrain: ngarai dari GLB ----------
 function buildTerrain(lighting) {
-  const zs = steps(ROWS), us = steps(COLS), row = us.length, count = zs.length * row;
-  const P = new Float32Array(count * 3), C = new Float32Array(count * 3), D = new Float32Array(count * 2);
-  zs.forEach((z, j) => us.forEach((u, i) => {
-    const k = j * row + i, x = floorCenter(z) + u;            // kolom mengikuti kelokan lembah
-    P.set([x, heightAt(x, z), z], k * 3);
-    D.set([x / DETAIL, z / DETAIL], k * 2);
-  }));
-  const all = [];
-  for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < row - 1; i++) {
-    const a = j * row + i, b = a + row;
-    all.push(a, b, a + 1, b, b + 1, a + 1);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(D, 2));
-  geo.setIndex(all);
-  geo.computeVertexNormals();
-  const nrm = geo.attributes.normal, pos = geo.attributes.position;
-  for (let k = 0; k < count; k++) C.set(colorAt(P[k * 3 + 1], nrm.getY(k), P[k * 3], P[k * 3 + 2]), k * 3);
-  geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
-  geo.computeBoundingSphere();
-
-  // batuan: specular lemah (permukaan kasar), shininess rendah; bump memberi tekstur kasar pada lereng
-  const map = groundTexture(1);
-  const mat = new THREE.MeshPhongMaterial({
-    color: 0xffffff, vertexColors: true, map, bumpMap: map, bumpScale: 2.5,
-    specular: 0x2a1f16, shininess: 6,
-  });
-  mat.onBeforeCompile = (s) => {                 // dua skala dicampur supaya ubin tidak terlihat berulang dari atas
-    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>',
-      'diffuseColor.rgb *= mix(texture2D(map, vMapUv).rgb, texture2D(map, vMapUv * 0.137 + 0.31).rgb, 0.62) * mix(vec3(1.0), texture2D(map, vMapUv * 0.031).rgb, 0.8) * 1.2;');
-    // relief memudar saat satu piksel mencakup banyak texel (dilihat dari jauh), supaya tanah tidak berkedip
-    s.fragmentShader = s.fragmentShader.replace('#include <bumpmap_pars_fragment>', THREE.ShaderChunk.bumpmap_pars_fragment
-      .replace('return vec2( dBx, dBy );', 'vec2 px = fwidth( vBumpMapUv ) * 512.0;\n\t\treturn vec2( dBx, dBy ) * ( 1.0 - smoothstep( 0.7, 2.2, max( px.x, px.y ) ) );'));
-  };
+  // tekstur foto satelit dari model; bintik tanah (uv kedua, berulang) menambah relief dan corak saat dilihat dari dekat
+  const grain = groundTexture(1);
+  grain.channel = 1;
+  const { map } = parts[0].material;
+  map.anisotropy = 8;
+  const mat = new THREE.MeshPhongMaterial({ map, color: 0xffe0b6, bumpMap: grain, bumpScale: 2.5, aoMap: grain, specular: 0x2a1f16, shininess: 6 });
   lighting.register(mat);
-
-  // dipecah menjadi petak supaya bagian di luar pandangan (kamera & shadow) tidak digambar
-  const group = new THREE.Group(), v = new THREE.Vector3();
-  for (let j0 = 0; j0 < zs.length - 1; j0 += CHUNK) for (let i0 = 0; i0 < row - 1; i0 += CHUNK) {
-    const idx = [], box = new THREE.Box3();
-    const j1 = Math.min(j0 + CHUNK, zs.length - 1), i1 = Math.min(i0 + CHUNK, row - 1);
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const a = j * row + i, b = a + row;
-      box.expandByPoint(v.fromBufferAttribute(pos, a));
-      if (j < j1 && i < i1) idx.push(a, b, a + 1, b, b + 1, a + 1);
-    }
-    const part = new THREE.BufferGeometry();
-    for (const n in geo.attributes) part.setAttribute(n, geo.attributes[n]);
-    part.setIndex(idx);
-    part.boundingBox = box;
-    part.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-    const mesh = new THREE.Mesh(part, mat);
-    mesh.castShadow = true;    // dinding lembah menjatuhkan bayangan
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  }
-
-  /** Tinggi permukaan mesh yang benar-benar digambar (bukan rumusnya), supaya semak tidak melayang atau terkubur. */
-  const cell = (list, v) => { let i = 0; while (i < list.length - 2 && v >= list[i + 1]) i++; return i; };
-  const surfaceAt = (x, z) => {
-    const j = cell(zs, z), fz = THREE.MathUtils.clamp((z - zs[j]) / (zs[j + 1] - zs[j]), 0, 1);
-    const u = x - THREE.MathUtils.lerp(floorCenter(zs[j]), floorCenter(zs[j + 1]), fz);
-    const i = cell(us, u), fu = THREE.MathUtils.clamp((u - us[i]) / (us[i + 1] - us[i]), 0, 1);
-    const y = (a, b) => P[((j + a) * row + i + b) * 3 + 1];
-    return fu + fz <= 1 ? y(0, 0) + fu * (y(0, 1) - y(0, 0)) + fz * (y(1, 0) - y(0, 0))
-      : y(1, 1) + (1 - fu) * (y(1, 0) - y(1, 1)) + (1 - fz) * (y(0, 1) - y(1, 1));
+  const grainUv = (geo, matrix) => {
+    const p = geo.attributes.position, uv = new Float32Array(p.count * 2), v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(matrix); uv.set([v.x / DETAIL, v.z / DETAIL], i * 2); }
+    geo.setAttribute('uv1', new THREE.BufferAttribute(uv, 2));
   };
-  return { group, geo, mat, surfaceAt };
+
+  // segitiga dikelompokkan per petak (titik tetap sama) supaya bagian di luar pandangan kamera dan shadow tidak digambar
+  const v = new THREE.Vector3();
+  for (const mesh of [...parts]) {
+    const geo = mesh.geometry, idx = geo.index.array, pos = geo.attributes.position, tiles = new Map();
+    grainUv(geo, mesh.matrixWorld);
+    for (let i = 0; i < idx.length; i += 3) {
+      v.fromBufferAttribute(pos, idx[i]).applyMatrix4(mesh.matrixWorld);
+      const key = Math.floor(v.x / TILE) + ',' + Math.floor(v.z / TILE);
+      if (!tiles.has(key)) tiles.set(key, []);
+      tiles.get(key).push(idx[i], idx[i + 1], idx[i + 2]);
+    }
+    for (const list of tiles.values()) {
+      const part = new THREE.BufferGeometry();
+      for (const n in geo.attributes) part.setAttribute(n, geo.attributes[n]);
+      part.setIndex(list);
+      part.boundingBox = new THREE.Box3();
+      for (const k of list) part.boundingBox.expandByPoint(v.fromBufferAttribute(pos, k));
+      part.boundingSphere = part.boundingBox.getBoundingSphere(new THREE.Sphere());
+      const tile = new THREE.Mesh(part, mat);
+      tile.castShadow = tile.receiveShadow = true;      // dinding ngarai menjatuhkan bayangan
+      mesh.parent.add(tile);
+    }
+    mesh.removeFromParent();
+  }
+  const group = new THREE.Group(), farGeo = farGeometry();
+  grainUv(farGeo, new THREE.Matrix4());
+  const far = new THREE.Mesh(farGeo, mat);
+  far.receiveShadow = true;
+  group.add(canyon.scene, far);
+  return { group, mat };
 }
 
 // ---------- sungai: pita transparan di dasar ngarai ----------
@@ -241,7 +208,7 @@ function buildRiver(lighting) {
   const normals = [];
   zs.forEach((z, i) => {
     const cx = riverX(z), w = WATER_HALF_WIDTH * Math.min(1, (RIVER_END - z) / 500);      // mengering sebelum gurun
-    positions.push(cx - w, WATER_Y, z, cx + w, WATER_Y, z);
+    positions.push(cx - w, riverY(z) + 1.5, z, cx + w, riverY(z) + 1.5, z);
     normals.push(0, 1, 0, 0, 1, 0);
     uvs.push(0, i * 0.2, 1, i * 0.2);
   });
@@ -276,22 +243,6 @@ export function createWorld(scene, lighting) {
   const outdoor = new THREE.Group();          // semua yang tidak perlu digambar saat di ruang rapat / HUD
   scene.add(outdoor);
   outdoor.add(terrain.group);
-  const solid = terrain.mat;
-  const vegetation = createVegetation(outdoor, terrain.surfaceAt, floorCenter);
-  const apronGeo = new THREE.CircleGeometry(12000, 48).rotateX(-Math.PI / 2);
-  apronGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Array(apronGeo.attributes.position.count).fill(SAND).flat(), 3));
-  const uv = apronGeo.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 24000 / DETAIL, uv.getY(i) * 24000 / DETAIL);
-  // gurun luas ada di bawah terrain: polygonOffset mencegah keduanya berebut tampil (z-fighting) dari ketinggian
-  const apronMat = solid.clone();
-  apronMat.onBeforeCompile = solid.onBeforeCompile;
-  Object.assign(apronMat, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 24 });
-  lighting.register(apronMat);
-  const apron = new THREE.Mesh(apronGeo, apronMat);
-  apron.position.set(0, -1.5, -1500);
-  apron.receiveShadow = true;
-  outdoor.add(apron);
-
   const river = buildRiver(lighting);
   outdoor.add(river.mesh);
 
@@ -306,7 +257,6 @@ export function createWorld(scene, lighting) {
   // efek ledakan di titik target
   const explosion = createExplosion(scene, TARGET);
   const diorama = createDiorama(scene, lighting);
-  const scenery = createScenery(outdoor);
   const canopyDust = createCanopyDust(jet);
   const clouds = createClouds(scene, 29.5, 42.4, flightAt);
   const downdraft = createDowndraft(scene, flightAt, heightAt);
@@ -315,10 +265,10 @@ export function createWorld(scene, lighting) {
   // lingkaran tanah terang dengan garis batu gelap
   const decal = (level) => ({ polygonOffset: true, polygonOffsetFactor: -level, polygonOffsetUnits: -8 * level });   // urutan lapisan di atas tanah
   const disc = (r0, r1, color, y) => {
-    const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 72).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color, ...decal(y ? 3 : 2) }));
+    const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 72, r1 - r0 > 10 ? 10 : 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color, ...decal(y ? 3 : 2) }));
     m.position.y = y; m.receiveShadow = true; target.add(m);
   };
-  disc(0, 84, 0xb9a078, 0);
+  disc(0, 84, 0xc4a06a, 0);
   for (const r of [82, 58, 34]) disc(r - 0.9, r + 0.9, 0x4a3c2a, 0.25);
   target.position.set(TARGET[0], TARGET[1] + 0.6, TARGET[2]);
   // bangunan sasaran: peti kemas putih, hancur saat bom tiba
@@ -327,11 +277,19 @@ export function createWorld(scene, lighting) {
   target.add(bunker);
   // jalan tanah yang bertemu di target, seperti pada layar bidik
   for (const a of [0.7, 2.35, 3.9, 5.5]) {
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(7, 420).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xb99c69, ...decal(1) }));
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(7, 420, 1, 50).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xb99c69, ...decal(1) }));
     road.position.set(Math.sin(a) * 290, -0.1, Math.cos(a) * 290); road.rotation.y = a;
     target.add(road);
   }
   scene.add(target);
+  // lingkaran dan jalan mengikuti naik-turunnya tanah
+  target.updateMatrixWorld(true);
+  for (const m of target.children) {
+    if (m === bunker) continue;
+    const p = m.geometry.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); p.setY(i, p.getY(i) + heightAt(v.x, v.z) - TARGET[1]); }
+    m.geometry.computeBoundingSphere();
+  }
   const bombs = createBombs(scene, stateAt, TARGET, jet);
   const vapor = createVapor(scene, stateAt);
 
@@ -483,7 +441,6 @@ export function createWorld(scene, lighting) {
     jetFrame,
     terrain: terrain.group,
     clouds,
-    vegetation,
     canopyDust,
     vapor,
     setLocation,
@@ -491,7 +448,7 @@ export function createWorld(scene, lighting) {
     flight: stateAt,
     diorama,
     downdraft,
-    groundY: (x, z) => Math.max(heightAt(x, z), rangeHeight(x, z)),
+    groundY: heightAt,
     solids,
     ROOM_BOX,
     assets,

@@ -1,5 +1,26 @@
 import * as THREE from 'three';
-import { ridged } from './terrainMath.js';
+
+// ---------- noise ----------
+function hash(x, y) {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+// noise punggungan: garis tajam seperti punggung bukit yang tererosi (0..1)
+function ridged(x, y, oct = 4) {
+  let amp = 0.55, f = 1, sum = 0, norm = 0;
+  for (let i = 0; i < oct; i++) {
+    const n = 1 - Math.abs(2 * vnoise(x * f, y * f) - 1);
+    sum += n * n * amp; norm += amp; amp *= 0.5; f *= 2.07;
+  }
+  return sum / norm;
+}
 
 // Radar 3D: potongan pegunungan tersendiri (jauh dari dunia utama) dengan lintasan jet, rute, dan target.
 //  map   : lembah dilihat dari atas (0:02)

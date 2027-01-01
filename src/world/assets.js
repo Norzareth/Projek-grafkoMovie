@@ -79,6 +79,18 @@ function toPhong(m) {
   return p;
 }
 
+/** Panel kokpit memakai warna kunci ungu pada teksturnya: piksel ungu dicat abu-abu gelap. */
+function darkPanel(map) {
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = map.image.width; c.height = map.image.height;
+  g.drawImage(map.image, 0, 0);
+  const img = g.getImageData(0, 0, c.width, c.height), d = img.data;
+  for (let i = 0; i < d.length; i += 4) if (Math.min(d[i], d[i + 2]) > d[i + 1] * 1.25 && d[i + 2] > 97) d[i] = d[i + 1] = d[i + 2] = 48;
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c), { flipY, colorSpace, wrapS, wrapT, channel } = map;
+  return Object.assign(t, { flipY, colorSpace, wrapS, wrapT, channel });
+}
+
 export function createAssets(scene, world, lighting) {
   const heads = [];
   const idlers = [];
@@ -96,7 +108,8 @@ export function createAssets(scene, world, lighting) {
     litMats.forEach(({ base, entry }) => entry.color.copy(base).multiplyScalar(brightness));
     lighting.applyMaterials();
   };
-  const applyRoom = () => roomMats.forEach(({ m, base }) => m.color.copy(base).multiplyScalar(roomBrightness));
+  // entri material Phong berasal dari lighting.register, jadi warnanya dipasang lewat applyMaterials
+  const applyRoom = () => { roomMats.forEach(({ m, base }) => m.color.copy(base).multiplyScalar(roomBrightness)); lighting.applyMaterials(); };
 
   /** Atur bayangan, kecerahan, dan material transparan pada sebuah model. */
   function tune(root, gain = 1, jet = gain > 1) {
@@ -122,9 +135,7 @@ export function createAssets(scene, world, lighting) {
         if (m.emissive && m.emissive.getHex() !== 0) m.emissiveIntensity *= 0.5;   // HUD hijau jangan menyilaukan
         // panel kokpit tanpa tekstur aslinya putih polos: jadikan layar/panel gelap
         if (jet && !m.map && !m.transparent && !/remaphydrabody/.test(m.name)) { m.color.setHex(0x14181a); }
-        if (/hydra\.026/.test(m.name)) m.onBeforeCompile = (s) => {   // panel ungu (warna kunci tekstur) jadi abu-abu gelap
-          s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  if (min(diffuseColor.r, diffuseColor.b) > diffuseColor.g * 1.6 && diffuseColor.b > 0.12) diffuseColor.rgb = vec3(0.03);');
-        };
+        if (/hydra\.026/.test(m.name) && m.map) m.map = darkPanel(m.map);
         litMats.push({ m, entry: lighting.register(m, { reflect: m.transparent ? 0.3 : 0 }), base: m.color.clone().multiplyScalar(m.transparent ? 0.3 : gain) });   // kaca gelap: tidak memutih kena matahari
       });
     });
@@ -257,13 +268,17 @@ export function createAssets(scene, world, lighting) {
     room = new THREE.Group();
     room.position.set(ROOM_OFFSET[0], ROOM_OFFSET[1], ROOM_OFFSET[2]);
 
-    // Cahaya ruangan sudah "dipanggang" di tekstur -> pakai material tanpa lampu (Basic)
+    // Cahaya dinding sudah "dipanggang" di tekstur -> pakai material tanpa lampu (Basic)
     const model = roomGltf.scene;
     model.traverse((o) => {
       if (!o.isMesh) return;
       const old = o.material;
       let m;
-      if (old.emissiveMap) {                               // lantai/dinding baked
+      if (/sol/.test(o.name)) {                            // lantai, meja, kursi: Phong, supaya menerima cahaya dan bayangan
+        m = new THREE.MeshPhongMaterial({ map: old.emissiveMap, specular: 0x1c1c1c, shininess: 40, side: THREE.DoubleSide });
+        o.castShadow = o.receiveShadow = true;
+        roomMats.push({ m: lighting.register(m), base: m.color.clone() });
+      } else if (old.emissiveMap) {                        // dinding baked
         m = new THREE.MeshBasicMaterial({ map: old.emissiveMap, side: THREE.DoubleSide });
         roomMats.push({ m, base: m.color.clone() });
       } else if (old.transparent) {                        // kaca jendela

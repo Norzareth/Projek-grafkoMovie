@@ -66,6 +66,13 @@ export function initUI(app) {
     thirdsBtn.classList.toggle('on', thirds.style.display === 'block');
   }
 
+  /** Sembunyikan / tampilkan semua kontrol: timeline, slate REC, panel, garis thirds. HUD milik film tetap tampil. */
+  function toggleControls() {
+    document.body.classList.toggle('clean');
+    window.dispatchEvent(new Event('resize'));
+  }
+  $('hide').onclick = toggleControls;
+
   playBtn.onclick = () => app.setPlaying(!app.isPlaying());
   scrub.oninput = () => app.setTime((scrub.value / 1000) * app.director.total);
   // garis timeline hanya berhenti mengikuti video selama sedang ditahan; begitu dilepas, ia jalan lagi
@@ -118,7 +125,7 @@ export function initUI(app) {
     else if (k === 't' || k === 'T') { rig.orbit.autoRotate = !rig.orbit.autoRotate; app.toast(`Orbit auto-rotate: ${rig.orbit.autoRotate ? 'ON' : 'OFF'}`); }
     else if (k === 'p' || k === 'P') app.recordPose();
     else if (k === 'o' || k === 'O') setOverlay(!overlayOn);
-    else if (k === 'h' || k === 'H') { document.body.classList.toggle('clean'); window.dispatchEvent(new Event('resize')); }
+    else if (k === 'h' || k === 'H') toggleControls();
     else if (k === '[') app.nudgeFov(-1);
     else if (k === ']') app.nudgeFov(1);
     else if (k === ',') jumpShot(-1);

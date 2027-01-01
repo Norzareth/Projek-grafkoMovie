@@ -1,6 +1,6 @@
 import './style.css';
 import { blackoutAt, createBlackout } from './fx/blackout.js';
-import { TARGET, PEOPLE } from './data/layout.js';
+import { TARGET, PEOPLE, ROOM_WORLD_CENTER } from './data/layout.js';
 import { HIT } from './fx/bombs.js';
 import * as THREE from 'three';
 import { shots } from './data/shots.js';
@@ -168,6 +168,7 @@ if (import.meta.env.DEV) window.__film = { lighting, world, renderer, scene, cam
 
 // ---------- loop ----------
 const clock = new THREE.Clock();
+const ROOM_FOCUS = new THREE.Vector3(...ROOM_WORLD_CENTER);
 const _target = new THREE.Vector3(), _right = new THREE.Vector3();
 function frame() {
   requestAnimationFrame(frame);
@@ -237,10 +238,10 @@ function frame() {
     world.explosion.update(indoor ? -1 : time - HIT);
     overlay.update(directed ? info.ev : NO_OVERLAY, sight);
 
-    lighting.setShadowRange(shot.shadowRange || (rig.jetDistance < 60 ? 160 : 700));
+    lighting.setShadowRange(indoor ? 8 : shot.shadowRange || (rig.jetDistance < 60 ? 160 : 700));
     lighting.setSunAngle(shot.sunElev, shot.sunAzim);
-    lighting.sun.shadow.autoUpdate = !indoor && !shot.diorama;
-    lighting.update(dt, rig.focusPoint, camera);
+    lighting.sun.shadow.autoUpdate = !shot.diorama;
+    lighting.update(dt, indoor ? ROOM_FOCUS : rig.focusPoint, camera);
 
     // layar HUD penuh menutup canvas, jadi adegan 3D tidak perlu digambar
     const covered = shot.overlay?.type === 'time' || shot.overlay?.type === 'gwarn';

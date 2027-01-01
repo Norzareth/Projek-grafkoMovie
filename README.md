@@ -10,7 +10,9 @@ Frame referensi ada di zip terpisah (frame-referensi.zip). Jangan dimasukkan ke 
 ## Isi
 - Satu dunia, satu jalur terbang tanpa putus (tabel FLIGHT di src/world/world.js): potongan film hanya berganti kamera. Di mode orbit/fly (C / F) jet selalu ada dan terbang terus dari awal sampai akhir.
 - Timeline 0:00 - 1:57 (82 shot) di src/data/shots.js; batas tiap shot diukur dari potongan asli video referensi.
-- Terrain lembah V, gurun, dan pegunungan dibuat prosedural (src/world/terrainMath.js, scenery.js); radar 3D di src/world/diorama.js.
+- Terrain: `wind_river_canyon_wy_usa.glb`, model medan asli Wind River Canyon (Wyoming) dari Sketchfab. File tidak diubah; saat dimuat hanya diskalakan, digeser, diberi material Phong dengan rona hangat, dan dibagi per petak untuk culling (src/world/terrainMath.js, world.js). Panah utara dan batang skalanya disembunyikan.
+- Daratan jauh di luar model adalah cerminan kasar dari model yang sama. Jalur jet, sungai, dan collision membaca tinggi tanah dari titik-titik model.
+- Radar 3D tetap dibuat lewat kode (src/world/diorama.js).
 - Aset: jet_fighter (jet), military_man (1) (pilot duduk, dipose lewat tulang), meeting_room (ruang briefing),
   military_man (2) + soldier + woman (peserta briefing; yang berpose T sudah diturunkan lengannya).
 - HUD 2D (TIME ON TARGET, peringatan 8.0 - 9.0 G, layar bidik MFD satu gaya), radar 3D dengan rute, dua bom bawaan model jet lepas di 1:36 (bom lain pada model disembunyikan), ledakan di 1:53.
@@ -24,12 +26,12 @@ Frame referensi ada di zip terpisah (frame-referensi.zip). Jangan dimasukkan ke 
 | Zoom in/out | 0:35 - 0:42 (in), 1:01 - 1:04 (in), 0:33 - 0:35 (out), 1:19 (out); manual: Ctrl + scroll di fly cam |
 | Pitch, yaw, roll | 0:35 - 0:38 (satu putaran 360° menembus awan), 0:52 - 0:56 (miring kanan 85° lalu kiri 76°), 1:22 - 1:25 (berguling sampai terbalik), 1:25 (pitch -90°, jet menukik terbalik), 1:27 - 1:29 (berguling balik sampai tegak) |
 | Orbit rotate | 0:58 - 1:01 (satu putaran 360°), dan mode orbit (C, lalu T untuk putar otomatis) |
-| Collision | 0:43 (bounding box jet masuk gerbang radar, gerbang menyala hijau dan timer mulai), 0:06 - 0:08, 0:22 - 0:25, 0:58 - 1:04, 1:09 - 1:12, dan semua kamera manual (C / F): tanah, gunung, jet, bangunan sasaran, dinding, meja, dan orang di ruang rapat |
-| Ambient, diffuse, specular | tombol M; tuas di 0:31 - 0:33; gunung radar (Phong) 0:42, 1:12, 1:20 |
-| Shadow | 1:09 - 1:11 (bayangan jet di pasir), 0:22 - 0:25 dan 0:58 - 1:01 (bayangan lembah) |
+| Collision | 0:43 (bounding box jet menyentuh lalu masuk gerbang radar: jet dan gerbang berubah hijau, timer mulai). Kamera film juga memakai collision dengan tanah; pada 1:16 kamera ditahan di atas tanah. Demo langsung: kamera manual (C / F) tertahan oleh tanah, gunung, jet, bangunan sasaran, dinding, meja, dan orang di ruang rapat |
+| Ambient, diffuse, specular | tombol M memisahkan tiap komponen; specular paling jelas pada tuas dan sarung tangan 0:31 - 0:33 dan gunung radar 0:03, 0:42, 1:12, 1:20 |
+| Shadow | ruang rapat 0:00 (meja, kursi, orang di lantai), 0:09 dan 0:23 (bayangan jet dan lembah), 0:47 dan 1:02 (bayangan dinding lembah), 1:09 - 1:11 (bayangan jet di pasir) |
 | Transparency | kanopi 0:10 - 0:12, awan (bidang bertekstur) 0:33 - 0:42, uap air 0:06 dan 1:01, debu 1:09 - 1:20, 1:30, 1:53 |
 | Lighting tema | radar 0:03, 0:42, 1:05, 1:12, 1:20, 1:26, 1:40; awan 0:35 - 0:42, dusk 0:49 - 1:04, kokpit redup 0:31, 1:14, 1:31, 1:35, 1:37, 1:48, golden selebihnya |
-| Environment | sky, fog, pantulan langit; awan 0:35 - 0:42 |
+| Environment | bola langit bertekstur, kabut (fog), pantulan langit pada kaca, jet, dan air; berganti menurut tema, awan 0:35 - 0:42 |
 | Sinematografi | letterbox 2.39 ke 1.89 di 0:33, potongan shot, framing, zoom, dan shake kamera |
 
 ## Kaitan dengan materi kelas
@@ -56,6 +58,10 @@ Jalankan `py .\slim.py .\path\to\file.txt` dari PowerShell di folder project. Sk
 ## Kalau tampilan terlalu terang/gelap
 Panel kanan atas > Lighting > Kecerahan aset (jet/pilot/orang) dan Ruang rapat. Exposure ada di Environment.
 
+## Langit
+`public/textures/sky_*.jpg` adalah gambar langit 360° yang dirender sekali dari contoh `Sky` milik Three.js, lalu dipasang sebagai tekstur `MeshBasicMaterial` di bagian dalam bola.
+
 ## Kredit aset (isi sesuai halaman Sketchfab masing-masing)
+- Terrain: "Wind River Canyon, WY, USA" oleh Sara Carena, https://sketchfab.com/3d-models/wind-river-canyon-wy-usa-d83dd2a182c0407a91bb5da845067943, CC BY-NC-SA 4.0 (data elevasi ASTER GDEM V3, citra Esri World Imagery)
 jet_fighter: [kreator, link, lisensi]   army_man (tidak dipakai)   military_man (1) pilot: [..]
 meeting_room: [..]   military_man (2): [..]   soldier: [..]   woman: [..]

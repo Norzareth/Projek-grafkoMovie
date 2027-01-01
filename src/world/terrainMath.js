@@ -1,109 +1,109 @@
-// Matematika terrain: lembah V yang berkelok, keluar ke gurun datar. Murni JS (tanpa three) supaya mudah diuji.
-export const RIM = 430;     // tinggi rata-rata punggungan di atas dasar lembah
+// Terrain: public/models/wind_river_canyon_wy_usa.glb, file asli dari Sketchfab tanpa diubah
+// ("Wind River Canyon, WY, USA" oleh Sara Carena, CC BY-NC-SA 4.0, data elevasi dan foto satelit asli).
+// Di sini model hanya diskalakan dan digeser. Tinggi tanah untuk collision, jalur jet, sungai, dan semak dibaca dari titik-titik modelnya.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-// ---------- noise ----------
-function hash(x, y) {
-  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-  return s - Math.floor(s);
-}
-function vnoise(x, y) {
-  const xi = Math.floor(x), yi = Math.floor(y);
-  const xf = x - xi, yf = y - yi;
-  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-}
-function fbm(x, y, oct = 5) {
-  let amp = 0.5, f = 1, sum = 0, norm = 0;
-  for (let i = 0; i < oct; i++) {
-    sum += vnoise(x * f, y * f) * amp;
-    norm += amp; amp *= 0.5; f *= 2.03;
+const SCALE = 0.318;                       // 1 unit dunia = sekitar 3,1 meter
+const OFFSET = [0, -75, -3323];            // ngarai di z -5700..200, dataran (gurun) setelahnya
+const COLS = 571, ROWS = 840;              // susunan titik model: kolom (barat-timur) x baris (utara-selatan)
+
+export const canyon = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/wind_river_canyon_wy_usa.glb`);
+canyon.scene.scale.setScalar(SCALE);
+canyon.scene.position.fromArray(OFFSET);
+canyon.scene.updateMatrixWorld(true);
+canyon.scene.getObjectByName('Adornments_1').visible = false;      // panah utara dan batang skala peta
+export const parts = canyon.scene.getObjectByName('TerrainNode_0').children;
+
+// ---------- tinggi tanah dari titik model ----------
+const BOUNDS = new THREE.Box3();
+for (const m of parts) BOUNDS.expandByObject(m);
+const { min, max } = BOUNDS, DX = (max.x - min.x) / (COLS - 1), DZ = (max.z - min.z) / (ROWS - 1);
+const H = new Float32Array(COLS * ROWS);
+const v = new THREE.Vector3();
+for (const m of parts) {
+  const p = m.geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+    H[Math.round((v.z - min.z) / DZ) * COLS + Math.round((v.x - min.x) / DX)] = v.y;
   }
-  return sum / norm;
-}
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-function smooth(a, b, x) {
-  const t = clamp((x - a) / (b - a), 0, 1);
-  return t * t * (3 - 2 * t);
-}
-// noise punggungan: garis tajam seperti punggung bukit yang tererosi (0..1)
-export function ridged(x, y, oct = 4) {
-  let amp = 0.55, f = 1, sum = 0, norm = 0;
-  for (let i = 0; i < oct; i++) {
-    const n = 1 - Math.abs(2 * vnoise(x * f, y * f) - 1);
-    sum += n * n * amp; norm += amp; amp *= 0.5; f *= 2.07;
-  }
-  return sum / norm;
 }
 
-// Lembah = tiga bagian yang disambung jadi satu, supaya jet bisa terbang lurus dari 0:00 sampai akhir tanpa meloncat.
-//  shift: z dunia + shift = koordinat pola gunung. Bagian: 0:00 - 0:35, 0:42 - 1:04, 1:06 - keluar ke gurun.
-const PARTS = [{ shift: 3010 }, { shift: -300 }, { shift: 60 }];
-const JOINS = [[-2950, -2250], [-230, 30]];                       // rentang z tempat dua bagian dilebur
-const EXIT = [370, 560];                                          // lembah melandai menjadi gurun
-const curve = (z) => 210 * Math.sin(z * 0.0011 + 0.6) + 85 * Math.sin(z * 0.0029 + 1.3);
-const wiggle = (z) => 16 * Math.sin(z * 0.013) + 8 * Math.sin(z * 0.031 + 1);
-PARTS[1].x = 0;                                                   // geser samping supaya dasar lembah bertemu di tengah sambungan
-PARTS[0].x = curve(-2600 + PARTS[1].shift) - curve(-2600 + PARTS[0].shift);
-PARTS[2].x = curve(-100 + PARTS[1].shift) - curve(-100 + PARTS[2].shift);
-/** Menggabungkan nilai f(bagian) dari dua bagian yang bertetangga di z. */
-function blend(z, f) {
-  const j = z < -1500 ? 0 : 1, m = smooth(JOINS[j][0], JOINS[j][1], z);
-  if (m === 0) return f(PARTS[j]);
-  if (m === 1) return f(PARTS[j + 1]);
-  const a = f(PARTS[j]), b = f(PARTS[j + 1]);
-  return a + (b - a) * m;
+/** Interpolasi bilinear pada kisi tinggi h (cols kolom), c dan r boleh pecahan. */
+function bilinear(h, cols, rows, c, r) {
+  const i = Math.min(cols - 2, Math.max(0, Math.floor(c))), j = Math.min(rows - 2, Math.max(0, Math.floor(r))), f = c - i, g = r - j, k = j * cols + i;
+  return (h[k] * (1 - f) + h[k + 1] * f) * (1 - g) + (h[k + cols] * (1 - f) + h[k + cols + 1] * f) * g;
 }
+/** Di luar model, medan diteruskan sebagai cerminan model itu sendiri, jadi tidak ada tepi yang terpotong. */
+const mirror = (t, n) => { const q = ((t % (2 * n)) + 2 * n) % (2 * n); return q > n ? 2 * n - q : q; };
+const mirrored = (x, z) => [mirror((x - min.x) / DX, COLS - 1), mirror((z - min.z) / DZ, ROWS - 1)];
 
-/** Posisi x dasar lembah pada koordinat z. Dipakai untuk jalur terbang, sungai, dan semak. */
-export const floorCenter = (z) => blend(z, (p) => curve(z + p.shift) + p.x);
-/** Posisi x sungai: berkelok kecil di dasar lembah. */
-export const riverX = (z) => floorCenter(z) + blend(z, (p) => wiggle(z + p.shift));
+// daratan jauh di luar model: cerminan yang sama dengan kisi lebih kasar (sekitar 100 unit) supaya ringan, tepat berimpit di tepi model
+const CX = (max.x - min.x) / 56, CZ = (max.z - min.z) / 114;
+const FAR = { x: min.x - 62 * CX, z: min.z - 40 * CZ, cols: 181, rows: 231 };
+const farH = Float32Array.from({ length: FAR.cols * FAR.rows }, (_, k) => bilinear(H, COLS, ROWS, ...mirrored(FAR.x + (k % FAR.cols) * CX, FAR.z + Math.floor(k / FAR.cols) * CZ)));
+const inside = (x, z) => x >= min.x && x <= max.x && z >= min.z && z <= max.z;
 
-/** Tinggi gunung pada satu bagian. d = jarak dari dasar lembah, z = koordinat pola. */
-function valley(d, z) {
-  const x = curve(z) + d, s = d < 0 ? 3.7 : 11.3, ad = Math.abs(d);
-  const warp = (fbm(x * 0.004 + 3, z * 0.004 + 7, 3) - 0.5) * 150 * smooth(40, 220, ad);
-  const a = Math.max(0, ad + warp - 26);                         // jarak dari dasar lembah
-  // profil V: lereng curam yang membulat di punggungan
-  const top = RIM * (0.75 + 0.6 * fbm(z * 0.0017 + s, s, 2)) + 420 * (fbm(x * 0.0017 + 5, z * 0.0017, 3) - 0.38) * smooth(260, 900, ad);
-  const base = top * Math.tanh((a / 400) * 1.35);
-  // lereng dibelah punggungan kecil yang menurun ke dasar lembah
-  const spur = ridged(z * 0.0052 + s, a * 0.0017 + s, 4);
-  return base * (0.6 + 0.62 * spur) + (ridged(x * 0.021, z * 0.021, 3) - 0.4) * 24 * smooth(20, 130, a);
-}
-
-/** 1 = gunung penuh, 0 = gurun. Kaki gunung melandai tidak rata ke gurun di depan dan ke samping, tidak terpotong lurus. */
-function foothill(d, z) {
-  const ad = Math.abs(d), s = d < 0 ? 5.2 : 1.7, n = fbm(ad * 0.0032 + s, z * 0.0016 + s, 3), out = smooth(90, 800, ad);
-  const front = 1 - smooth(EXIT[0] - out * (450 + 1100 * n), EXIT[1] - out * 420 * n, z);
-  return front * (1 - smooth(1500, 2700, ad + 700 * (n - 0.5)));
-}
-
+/** Tinggi tanah di titik (x, z). */
 export function heightAt(x, z) {
-  if (z >= EXIT[1]) return 0;                                     // gurun datar
-  const d = x - floorCenter(z);
-  let h = blend(z, (p) => valley(d, z + p.shift));
-  h *= smooth(6, 60, Math.abs(x - riverX(z)) - 6);               // alur sungai
-  return Math.max(h, 0) * foothill(d, z);
+  return inside(x, z) ? bilinear(H, COLS, ROWS, (x - min.x) / DX, (z - min.z) / DZ)
+    : bilinear(farH, FAR.cols, FAR.rows, (x - FAR.x) / CX, (z - FAR.z) / CZ);
 }
 
-// ---------- warna ----------
-const mix = (a, b, m) => [a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m, a[2] + (b[2] - a[2]) * m];
-export const SAND = [0.47, 0.34, 0.175];
+/** Mesh daratan jauh. uv mengikuti cermin yang sama, jadi memakai tekstur model. */
+export function farGeometry() {
+  const w = (FAR.cols - 1) * CX, l = (FAR.rows - 1) * CZ;
+  const geo = new THREE.PlaneGeometry(w, l, FAR.cols - 1, FAR.rows - 1).rotateX(-Math.PI / 2).translate(FAR.x + w / 2, 0, FAR.z + l / 2);
+  const p = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < p.count; i++) {
+    const [c, r] = mirrored(p.getX(i), p.getZ(i));
+    p.setY(i, farH[i]);
+    uv.setXY(i, c / (COLS - 1), r / (ROWS - 1));
+  }
+  geo.computeVertexNormals();
+  // bagian di bawah model dibuang; satu baris di tepinya diturunkan sebagai penutup celah
+  const within = (k, e) => p.getX(k) > min.x + e && p.getX(k) < max.x - e && p.getZ(k) > min.z + e && p.getZ(k) < max.z - e;
+  const idx = geo.index.array, keep = [];
+  for (let i = 0; i < idx.length; i += 3) if (![0, 1, 2].some((k) => within(idx[i + k], 1.5 * CX))) keep.push(idx[i], idx[i + 1], idx[i + 2]);
+  geo.setIndex(keep);
+  for (let i = 0; i < p.count; i++) if (within(i, 0.5 * CX)) p.setY(i, p.getY(i) - 20);
+  return geo;
+}
 
-/** Warna RGB linear (0..1). normalY = komponen Y normal permukaan (1 = datar). */
-export function colorAt(h, normalY, x, z) {
-  const d = x - floorCenter(z), sand = Math.max(smooth(290, 540, z), 1 - smooth(0.05, 0.5, foothill(d, z)));
-  return [0, 1, 2].map((i) => blend(z, (p) => partColor(h, normalY, curve(z + p.shift) + d, z + p.shift, sand)[i]));
-}
-function partColor(h, normalY, x, z, sand) {
-  const patch = fbm(x * 0.009 + 31, z * 0.009 + 17, 4), fine = fbm(x * 0.05, z * 0.05, 2);
-  let c = mix([0.115, 0.082, 0.048], [0.27, 0.195, 0.105], smooth(0.3, 0.72, fine * 0.5 + patch * 0.5));   // batu cokelat
-  c = mix(c, [0.33, 0.25, 0.135], smooth(0.8, 0.97, normalY) * 0.7);                                       // tanah di bagian landai
-  const grass = smooth(0.4, 0.6, patch) * smooth(0.5, 0.8, normalY) * (1 - smooth(300, 520, h));
-  c = mix(c, [0.155, 0.165, 0.05], grass * 0.8);                                                          // rumput dan semak
-  c = mix(c, SAND, sand * (1 - 0.75 * smooth(6, 70, h)));
-  const n = 0.92 + hash(Math.floor(x / 9), Math.floor(z / 9)) * 0.16;
-  return [c[0] * n, c[1] * n, c[2] * n];
-}
+// ---------- sungai dan jalur terbang ----------
+// titik panduan sungai [kolom, baris] dari foto satelit; di sekitarnya dicari titik terendah
+const GUIDE = [[136, 90], [145, 100], [160, 190], [178, 222], [215, 232], [255, 262], [283, 325], [248, 370], [300, 388], [342, 430], [335, 460], [300, 490], [296, 540], [305, 600], [278, 635], [270, 680], [278, 715]];
+// jalur setelah ngarai [x, z]: melewati bukit terakhir lalu dataran di barat danau
+const PLAIN = [[-430, 230], [-450, 400], [-560, 620], [-700, 850], [-1080, 1400], [-1650, 2300], [-1750, 2500], [-1800, 12000]];
+const STEP = 10, Z0 = -6200, N = 1900;
+const along = (list, a, b, t) => {          // nilai list[..][a] pada posisi t di list[..][b]
+  let i = 0;
+  while (i < list.length - 2 && t > list[i + 1][b]) i++;
+  const p = list[i], q = list[i + 1];
+  return p[a] + (q[a] - p[a]) * THREE.MathUtils.clamp((t - p[b]) / (q[b] - p[b]), 0, 1);
+};
+const blur = (src, sigma) => {
+  const r = Math.ceil(sigma * 2.5), w = Array.from({ length: 2 * r + 1 }, (_, j) => Math.exp(-0.5 * ((j - r) / sigma) ** 2)), sum = w.reduce((a, b) => a + b);
+  return src.map((_, i) => w.reduce((s, k, j) => s + k * src[Math.min(src.length - 1, Math.max(0, i + j - r))], 0) / sum);
+};
+const at = (list) => (z) => { const f = THREE.MathUtils.clamp((z - Z0) / STEP, 0, N - 1.001), i = Math.floor(f); return list[i] + (list[i + 1] - list[i]) * (f - i); };
+const zs = Array.from({ length: N }, (_, i) => Z0 + i * STEP);
+const low = zs.map((z) => {
+  const c = Math.round(along(GUIDE, 0, 1, (z - min.z) / DZ));
+  let best = c;
+  for (let i = c - 12; i <= c + 12; i++) if (heightAt(min.x + i * DX, z) < heightAt(min.x + best * DX, z)) best = i;
+  return min.x + best * DX;
+});
+/** Posisi x sungai dan tinggi airnya. */
+export const riverX = at(blur(low, 3));
+export const riverY = at(blur(low.map((x, i) => heightAt(x, zs[i])), 12));
+const exit = (z) => THREE.MathUtils.smoothstep(z, -350, 250);
+/** Posisi x jalur terbang: di atas sungai, lalu ke dataran. */
+export const floorCenter = at(blur(blur(low, 6).map((x, i) => x + (along(PLAIN, 0, 1, zs[i]) - x) * exit(zs[i])), 12));
+/** Tinggi dasar di bawah jalur terbang; ketinggian pada tabel terbang dihitung dari sini. */
+export const floorLevel = at(blur(zs.map((z, i) => {
+  const m = THREE.MathUtils.clamp((z + 200) / 900, 0, 1);
+  let top = -Infinity;                     // titik tertinggi di sekitar jalur, supaya terbang rendah tidak menyentuh gundukan
+  for (let k = -80; k <= 80; k += 20) top = Math.max(top, heightAt(floorCenter(z + k), z + k));
+  return riverY(z) * (1 - m) + top * m;
+}), 8));

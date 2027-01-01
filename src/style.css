@@ -44,7 +44,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 /* layar target: tengahnya tembus ke kamera langsung */
 #overlay .hud-mfd { background: transparent; }
 #overlay:has(.hud-mfd) { background: transparent; }
-/* tombol H: sembunyikan semua kontrol untuk merekam video */
-body.clean #ui, body.clean #slate, body.clean #toast, body.clean .lil-gui { display: none !important; }
+/* tombol H: sembunyikan semua kontrol untuk merekam video (!important mengalahkan display dari JS) */
+body.clean #ui, body.clean #slate, body.clean #toast, body.clean #thirds, body.clean .lil-gui { display: none !important; }
 #overlay .mfd { width: 100%; height: 100%; }
 #overlay .mfd-veil { position: absolute; inset: 0; }

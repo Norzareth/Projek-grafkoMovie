@@ -19,7 +19,7 @@ export function createDowndraft(scene, flightAt, heightAt) {
   }
   const map = new THREE.CanvasTexture(c);
   const puffs = Array.from({ length: Math.ceil(RATE * LIFE) }, () => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xf0dcae, transparent: true, depthWrite: false }));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xf0d09a, transparent: true, depthWrite: false }));
     s.visible = false;
     scene.add(s);
     return s;
@@ -27,7 +27,7 @@ export function createDowndraft(scene, flightAt, heightAt) {
 
   // cincin debu yang mengembang di tempat jet menarik naik (1:15), seperti donat asap
   const RING_AT = 75.55, ring = Array.from({ length: 90 }, () => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xe2cb98, transparent: true, depthWrite: false }));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xe2c48a, transparent: true, depthWrite: false }));
     s.visible = false; scene.add(s);
     return s;
   });
@@ -52,9 +52,9 @@ export function createDowndraft(scene, flightAt, heightAt) {
       s.visible = false;
       if (hidden || born < 0 || age > LIFE) return;
       const p = flightAt(born).pos;
-      if (p.z < 480 || p.distanceTo(flightAt(time).pos) > 600) return;   // hanya gurun, bukan adegan lain
+      if (p.z < 560 || p.distanceTo(flightAt(time).pos) > 600) return;   // hanya gurun, bukan adegan lain
       const climb = Math.max(0, flightAt(born + 0.3).pos.y - p.y) / 0.3;  // menanjak = semburan lebih kuat
-      const power = THREE.MathUtils.clamp((230 - p.y) / 140, 0, 1) * (1 + 0.2 * Math.min(climb / 60, 1));
+      const power = THREE.MathUtils.clamp((230 - p.y + heightAt(p.x, p.z)) / 140, 0, 1) * (1 + 0.2 * Math.min(climb / 60, 1));
       if (power <= 0.05) return;
       const side = n % 2 ? 1 : -1, f = age / LIFE, ease = 1 - (1 - f) * (1 - f);
       const x = p.x + side * (5 + ease * (20 + 30 * rnd(n, 4)) * power);
