@@ -92,8 +92,6 @@ export function createLighting(scene, renderer) {
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -SHADOW_R, right: SHADOW_R, top: SHADOW_R, bottom: -SHADOW_R, near: 10, far: 4800 });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 1.5;
 
   // ---------- ENVIRONMENT: bola langit bertekstur ----------
   // warna 2: gambar langit disimpan setengah terang supaya bagian dekat matahari tidak terpotong
@@ -121,12 +119,12 @@ export function createLighting(scene, renderer) {
   const user = { amb: 1, sun: 1, spec: 1, shine: 1, env: true, envScale: 1, exposure: 1, shadows: true };
   let view = 'full';
   let envTimer = 0;
-  let shadowR = SHADOW_R;
+  let shadowR = 0;
   scene.environment = cubeRT.texture;          // pantulan langit untuk material PBR (jet, pilot)
   scene.environmentIntensity = 0.55;
   let envReady = false, envFor = null;
   const dir = new THREE.Vector3();
-  const _f = new THREE.Vector3();
+  const _f = new THREE.Vector3(), _u = new THREE.Vector3(), _v = new THREE.Vector3();
 
   // ---------- registry material (untuk kontrol specular / view / pantulan) ----------
   const reg = [];
@@ -225,7 +223,9 @@ export function createLighting(scene, renderer) {
       const small = r < 20;
       Object.assign(sun.shadow.camera, small ? { near: 2185, far: 2215 } : { near: 10, far: 4800 });
       sun.shadow.camera.updateProjectionMatrix();
-      sun.shadow.normalBias = small ? 0.015 : 0.25 + 2.2 * r / SHADOW_R;
+      // bias dalam satuan dunia: kalau terlalu besar, bayangan tangan, kokpit, dan sayap pada badan jet ikut hilang
+      sun.shadow.bias = -(small ? 0.012 : r / 1000) / (sun.shadow.camera.far - sun.shadow.camera.near);
+      sun.shadow.normalBias = small ? 0.015 : r / 800;
     },
 
     update(dt, focus, camera) {
@@ -247,7 +247,12 @@ export function createLighting(scene, renderer) {
 
       // arah matahari + shadow frustum mengikuti titik fokus
       syncSky();
-      _f.set(Math.round(focus.x / 8) * 8, Math.round(focus.y / 8) * 8, Math.round(focus.z / 8) * 8);
+      // titik fokus digeser per satu texel penuh pada bidang shadow map (sumbu _u dan _v), supaya tepi bayangan tidak berkedip saat jet bergerak
+      const texel = 2 * shadowR / sun.shadow.mapSize.x;
+      _u.set(0, 1, 0).cross(dir).normalize();
+      _v.crossVectors(dir, _u);
+      _f.copy(focus);
+      for (const axis of [_u, _v]) { const d = focus.dot(axis); _f.addScaledVector(axis, Math.round(d / texel) * texel - d); }
       sun.position.copy(_f).addScaledVector(dir, 2200);
       sun.target.position.copy(_f);
 
@@ -272,6 +277,7 @@ export function createLighting(scene, renderer) {
     },
   };
 
+  api.setShadowRange(SHADOW_R);
   syncSky();
   rebuildEnv();
   return api;

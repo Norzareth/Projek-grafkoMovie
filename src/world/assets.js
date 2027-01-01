@@ -264,7 +264,7 @@ export function createAssets(scene, world, lighting) {
 
   // ---------- ruang rapat + orang ----------
   async function loadRoom() {
-    const [roomGltf, man, commander, woman] = await Promise.all([load('room.glb'), load('man.glb'), load('commander.glb'), load('woman.glb')]);
+    const [roomGltf, man, commander, woman, soldier] = await Promise.all([load('room.glb'), load('man.glb'), load('commander.glb'), load('woman.glb'), load('soldier.glb')]);
     room = new THREE.Group();
     room.position.set(ROOM_OFFSET[0], ROOM_OFFSET[1], ROOM_OFFSET[2]);
 
@@ -297,13 +297,25 @@ export function createAssets(scene, world, lighting) {
     applyRoom();
 
     // orang: model berdiri diturunkan agar pinggul sejajar dudukan (kaki tertutup meja)
-    const src = { man: man.scene, commander: commander.scene, woman: woman.scene };
+    const helmet = [];
+    soldier.scene.traverse((o) => { if (o.material?.name === 'material') helmet.push(o); });
+    helmet.forEach((o) => o.removeFromParent());             // helm tempur dilepas: ini ruang rapat
+    // badan di balik baju dibuang supaya kulit tidak menembus kain; yang disisakan kepala, leher, dan dada di bukaan kerah (satuan model)
+    soldier.scene.traverse((o) => {
+      if (o.material?.name !== 'Body') return;
+      const p = o.geometry.attributes.position, idx = o.geometry.index.array, keep = [];
+      const open = (i) => p.getZ(i) > 156 || (p.getZ(i) > 132 && Math.abs(p.getX(i)) < 9);      // sumbu tegak model ini Z
+      for (let i = 0; i < idx.length; i += 3) if (open(idx[i]) && open(idx[i + 1]) && open(idx[i + 2])) keep.push(idx[i], idx[i + 1], idx[i + 2]);
+      o.geometry.setIndex(keep);
+    });
+    const src = { man: man.scene, commander: commander.scene, woman: woman.scene, soldier: soldier.scene };
     const womanScale = 0.01;
     const womanHeight = modelHeight(woman.scene, womanScale);
     const scales = {
       man: 1,
       commander: womanHeight / modelHeight(commander.scene, 1),
       woman: womanScale,
+      soldier: womanHeight / modelHeight(soldier.scene, 1),
     };
     for (const p of PEOPLE) {
       // posisi kepala dipakai untuk membidik close-up

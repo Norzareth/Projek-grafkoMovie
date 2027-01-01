@@ -84,7 +84,6 @@ export function initOverlay(stage) {
         const blur = o.dim ?? 0;                                             // pilot hampir pingsan: buram dan gelap
         el.firstChild.style.filter = blur ? `blur(${(0.5 * blur).toFixed(2)}cqh)` : '';
         el.lastChild.style.background = blur ? `radial-gradient(ellipse at center, rgba(0,0,0,${0.32 * (blur - 1)}) ${34 - 14 * (blur - 1)}%, rgba(0,0,0,${0.86 + 0.1 * (blur - 1)}) ${88 - 26 * (blur - 1)}%)` : 'none';
-        el.firstChild.style.transform = blur ? `scale(${1 + 0.12 * blur})` : '';
       }
     },
   };

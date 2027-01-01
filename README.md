@@ -42,7 +42,7 @@ Frame referensi ada di zip terpisah (frame-referensi.zip). Jangan dimasukkan ke 
 | Zoom lewat FOV: d = O / tan(FOV/2) | shot 0:33, 0:35, 1:01, 1:19 |
 | Shading: ambient + diffuse (L.N) + specular (R.V) | MeshPhongMaterial (medan, radar, jet, pilot) + AmbientLight + DirectionalLight (src/world/lighting.js, diorama.js, assets.js); tombol M memisahkan tiap komponen |
 | Collision Box3: computeBoundingBox, applyMatrix4, intersectsBox, containsBox | gerbang radar 0:43 (src/world/diorama.js): menyentuh = jet hijau, seluruhnya di dalam = gerbang hijau. Kamera: CollisionSolver di src/core/cameraRig.js (Box3 untuk benda dan ruangan, bola untuk jet) |
-| Hemisphere, directional, point light dan shadow map | src/world/lighting.js |
+| Hemisphere, directional, point light dan shadow map | src/world/lighting.js; bayangan antar-gunung dihitung sekali saat loading (`createTerrainShade` di src/world/terrainMath.js), shadow map dipakai untuk jet, bangunan, dan ruang rapat |
 | Hierarki objek, GLTFLoader, AnimationMixer | src/world/assets.js, jetRig.js |
 | BufferGeometry dan Line | rute, garis batas, dan ikon jet radar |
 
@@ -64,4 +64,4 @@ Panel kanan atas > Lighting > Kecerahan aset (jet/pilot/orang) dan Ruang rapat. 
 ## Kredit aset (isi sesuai halaman Sketchfab masing-masing)
 - Terrain: "Wind River Canyon, WY, USA" oleh Sara Carena, https://sketchfab.com/3d-models/wind-river-canyon-wy-usa-d83dd2a182c0407a91bb5da845067943, CC BY-NC-SA 4.0 (data elevasi ASTER GDEM V3, citra Esri World Imagery)
 jet_fighter: [kreator, link, lisensi]   army_man (tidak dipakai)   military_man (1) pilot: [..]
-meeting_room: [..]   military_man (2): [..]   soldier: [..]   woman: [..]
+meeting_room: [..]   military_man (2): [..]   soldier: "Military Man - Army Man Soldier" oleh TimeSquadStudios, https://sketchfab.com/3d-models/military-man-army-man-soldier-eb61c5c8ac4e42d08776fe0e405eaeba, CC BY 4.0 (helm disembunyikan)   woman: [..]

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { parts, canyon, heightAt, farGeometry, floorCenter, floorLevel, riverX, riverY } from './terrainMath.js';
+import { PRESETS } from './lighting.js';
+import { parts, canyon, heightAt, farGeometry, createTerrainShade, floorCenter, floorLevel, riverX, riverY } from './terrainMath.js';
 import { createAssets } from './assets.js';
 import { createExplosion } from '../fx/explosion.js';
 import { TARGET, PEOPLE, roomPos } from '../data/layout.js';
@@ -167,10 +168,13 @@ function buildTerrain(lighting) {
   };
 
   // segitiga dikelompokkan per petak (titik tetap sama) supaya bagian di luar pandangan kamera dan shadow tidak digambar
-  const v = new THREE.Vector3();
+  const v = new THREE.Vector3(), shade = createTerrainShade(PRESETS.golden.sunElev);
+  // bayangan gunung di tanah sudah dihitung di atas; di shadow map medan dimundurkan belasan unit supaya tidak membayangi dirinya lagi (garis berkedip)
+  const depth = new THREE.MeshDepthMaterial({ polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 80000 });
   for (const mesh of [...parts]) {
     const geo = mesh.geometry, idx = geo.index.array, pos = geo.attributes.position, tiles = new Map();
     grainUv(geo, mesh.matrixWorld);
+    shade(geo, mesh.matrixWorld);
     for (let i = 0; i < idx.length; i += 3) {
       v.fromBufferAttribute(pos, idx[i]).applyMatrix4(mesh.matrixWorld);
       const key = Math.floor(v.x / TILE) + ',' + Math.floor(v.z / TILE);
@@ -185,13 +189,15 @@ function buildTerrain(lighting) {
       for (const k of list) part.boundingBox.expandByPoint(v.fromBufferAttribute(pos, k));
       part.boundingSphere = part.boundingBox.getBoundingSphere(new THREE.Sphere());
       const tile = new THREE.Mesh(part, mat);
-      tile.castShadow = tile.receiveShadow = true;      // dinding ngarai menjatuhkan bayangan
+      tile.castShadow = tile.receiveShadow = true;      // dinding ngarai membayangi jet
+      tile.customDepthMaterial = depth;
       mesh.parent.add(tile);
     }
     mesh.removeFromParent();
   }
   const group = new THREE.Group(), farGeo = farGeometry();
   grainUv(farGeo, new THREE.Matrix4());
+  shade(farGeo, new THREE.Matrix4());
   const far = new THREE.Mesh(farGeo, mat);
   far.receiveShadow = true;
   group.add(canyon.scene, far);

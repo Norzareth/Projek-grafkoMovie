@@ -48,6 +48,3 @@ export function pose(keys, t) {
 const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
 /** 0..1: seberapa kuat orang itu sedang berbicara (naik dan turun perlahan). */
 export const talking = (who, t) => Math.max(0, ...TALK.map(([p, a, b]) => (p === who ? ease(a - 0.15, a + 0.25, t) * (1 - ease(b - 0.25, b + 0.15, t)) : 0)));
-
-/** Tangan kiri pilot: 0 = di throttle, 1 = menyentuh sisi kepala (0:29 - 0:30). */
-export const handUp = (t) => ease(28.6, 29.3, t) * (1 - ease(30.35, 31.1, t));

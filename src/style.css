@@ -1,5 +1,5 @@
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-#stage { position: absolute; background: #111; }
+#stage { position: absolute; background: #111; overflow: hidden; }
 #c { display: block; width: 100%; height: 100%; }
 #ref { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
        opacity: .5; pointer-events: none; display: none; }
@@ -46,5 +46,5 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 #overlay:has(.hud-mfd) { background: transparent; }
 /* tombol H: sembunyikan semua kontrol untuk merekam video (!important mengalahkan display dari JS) */
 body.clean #ui, body.clean #slate, body.clean #toast, body.clean #thirds, body.clean .lil-gui { display: none !important; }
-#overlay .mfd { width: 100%; height: 100%; }
-#overlay .mfd-veil { position: absolute; inset: 0; }
+#overlay .mfd { width: 100%; height: 100%; overflow: visible; }   /* panel digambar melebihi bingkai, supaya tepinya tidak terlihat saat layar bergetar */
+#overlay .mfd-veil { position: absolute; inset: -12px; }

@@ -27,7 +27,7 @@ export function seatPerson(holder, person, dropArms, idlers, phase, bend = 1.15)
   const skinned = [];
   for (const { o, pts } of baked) {
     for (const p of pts) {
-      const arm = sm(Math.abs(p.x), 0.1 * h, 0.135 * h) * sm(p.y, 0.36 * h, 0.42 * h);
+      const arm = sm(Math.abs(p.x), 0.1 * h, 0.135 * h) * Math.max(sm(p.y, 0.36 * h, 0.42 * h), sm(Math.abs(p.x), 0.17 * h, 0.2 * h));   // jauh ke samping = tangan, walau tergantung rendah
       if (arm > 0) {
         const s = Math.sign(p.x);
         if (dropArms) {                                   // turunkan lengan pose-A

@@ -19,7 +19,7 @@ export const PEOPLE = [
   { model: 'man',       x: 17.55, z: -15.54, yaw: Math.PI / 2 },
   { model: 'commander', x: 19.4,  z: -15.54, yaw: -Math.PI / 2 },
   { model: 'woman',     x: 17.55, z: -13.65, yaw: Math.PI / 2 },
-  { model: 'man',       x: 19.4,  z: -13.65, yaw: -Math.PI / 2 },
+  { model: 'soldier',   x: 19.4,  z: -13.65, yaw: -Math.PI / 2 },
 ];
 export const SEAT_HEIGHT = 1;
 

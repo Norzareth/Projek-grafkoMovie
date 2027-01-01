@@ -70,6 +70,37 @@ export function farGeometry() {
   return geo;
 }
 
+// ---------- bayangan gunung ----------
+/**
+ * Matahari dan gunung sama-sama diam, jadi bayangan gunung cukup dihitung sekali saat loading. Shadow map hanya mencakup daerah di
+ * sekitar jet; tanpa ini bayangan gunung terpotong di batasnya dan ikut bergeser bersama jet.
+ * Tiap baris ditelusuri menjauhi matahari: tinggi bayangan = max(tanah, tinggi bayangan sebelumnya - jarak * tan(elevasi)).
+ * shortcut: matahari harus tepat dari barat (-x, sunAzim 270); arah lain perlu penelusuran serong.
+ */
+export function createTerrainShade(sunElev) {
+  const a = THREE.MathUtils.degToRad(sunElev), tan = Math.tan(a), toSun = new THREE.Vector3(-Math.cos(a), Math.sin(a), 0);
+  const sweep = (h, cols, dx, start) => {
+    const s = Float32Array.from(h);
+    for (let k = 0; k < s.length; k++) s[k] = Math.max(h[k], (k % cols ? s[k - 1] : start(k / cols)) - dx * tan);
+    return s;
+  };
+  const farS = sweep(farH, FAR.cols, CX, () => -Infinity);
+  const nearS = sweep(H, COLS, DX, (r) => bilinear(farS, FAR.cols, FAR.rows, (min.x - FAR.x) / CX, (min.z + r * DZ - FAR.z) / CZ));
+  const top = (x, z) => inside(x, z) ? bilinear(nearS, COLS, ROWS, (x - min.x) / DX, (z - min.z) / DZ)
+    : bilinear(farS, FAR.cols, FAR.rows, (x - FAR.x) / CX, (z - FAR.z) / CZ);
+  /** Titik yang tertutup gunung: normalnya dibelokkan dari matahari, sehingga N.L = 0 dan tinggal cahaya ambient. */
+  return (geo, matrix) => {
+    const p = geo.attributes.position, n = geo.attributes.normal, L = toSun.clone().transformDirection(matrix.clone().invert()), q = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      q.fromBufferAttribute(p, i).applyMatrix4(matrix);
+      const shade = THREE.MathUtils.smoothstep(top(q.x, q.z) - heightAt(q.x, q.z), 0, 3);
+      q.fromBufferAttribute(n, i);
+      const lit = q.dot(L) + 0.1;
+      if (shade > 0 && lit > 0) { q.addScaledVector(L, -lit * shade).normalize(); n.setXYZ(i, q.x, q.y, q.z); }
+    }
+  };
+}
+
 // ---------- sungai dan jalur terbang ----------
 // titik panduan sungai [kolom, baris] dari foto satelit; di sekitarnya dicari titik terendah
 const GUIDE = [[136, 90], [145, 100], [160, 190], [178, 222], [215, 232], [255, 262], [283, 325], [248, 370], [300, 388], [342, 430], [335, 460], [300, 490], [296, 540], [305, 600], [278, 635], [270, 680], [278, 715]];

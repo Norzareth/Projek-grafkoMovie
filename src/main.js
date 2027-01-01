@@ -238,7 +238,7 @@ function frame() {
     world.explosion.update(indoor ? -1 : time - HIT);
     overlay.update(directed ? info.ev : NO_OVERLAY, sight);
 
-    lighting.setShadowRange(indoor ? 8 : shot.shadowRange || (rig.jetDistance < 60 ? 160 : 700));
+    lighting.setShadowRange(indoor ? 8 : shot.shadowRange || (rig.jetDistance < 700 ? 160 : 700));      // fokus di jet: cukup sempit, bayangannya tajam
     lighting.setSunAngle(shot.sunElev, shot.sunAzim);
     lighting.sun.shadow.autoUpdate = !shot.diorama;
     lighting.update(dt, indoor ? ROOM_FOCUS : rig.focusPoint, camera);
